@@ -32,6 +32,8 @@ def main():
     parts = re.split(r"^## +(.+?)\s*$", text, flags=re.M)
     sections = {parts[i].strip(): parts[i + 1] for i in range(1, len(parts) - 1, 2)}
     problems = []
+    if "<lane name>" in text.splitlines()[0]:
+        problems.append("unfilled: the title still says <lane name>; fill every section")
     for name in REQUIRED:
         body = sections.get(name)
         if body is None:
