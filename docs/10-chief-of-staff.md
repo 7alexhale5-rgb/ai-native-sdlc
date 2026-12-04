@@ -6,7 +6,7 @@ With many lanes, add a chief of staff per business or product: a session that bu
 
 ## Evidence from one developer's history
 
-When the author added this layer, sessions rose from 736 to 3,041 in a month while commits held near 10,000 through two account switches. It kept the pace; it did not raise it.
+When the author added this layer, sessions rose from 736 to 3,041 in a month while commits held near 10,000 a month through several session handovers. It kept the pace; it did not raise it.
 
 ## Start here
 

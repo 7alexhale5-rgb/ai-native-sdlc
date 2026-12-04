@@ -1,6 +1,6 @@
 # RESUME: chief <n+1> takes over from chief <n> (<date> <time>)
 
-Written by the outgoing chief when it nears a usage limit or a sign-in switch. The next chief reads it,
+Written by the outgoing chief when it nears a usage limit or its context fills up. The next chief reads it,
 then checks every claim in it at the source. This file is a claim, not the truth.
 
 ## Seat

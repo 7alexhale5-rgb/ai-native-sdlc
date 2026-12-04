@@ -3,7 +3,7 @@
 
     python3 scripts/check_state.py path/to/STATE.md [--lane NAME] [--since "YYYY-MM-DD HH:MM"]
 
-A STATE line looks like `- 12/04 09:15 CST lane-name: WORD ...`. Lines carry no year, so each is read as
+A STATE line looks like `- 01/15 09:15 UTC lane-name: WORD ...`. Lines carry no year, so each is read as
 the most recent past date with that month and day. The proof each word needs (see STATE.template.md):
 
     MERGED            a commit sha (7 to 40 hex, with at least one letter a-f) or a pull request link

@@ -16,8 +16,8 @@ Oct   11,480  ########################################
 Nov   10,305  ####################################
 ```
 
-Counted on the author's machine: 510 local repo stores plus a history-only copy of every GitHub repo
-the account can reach (151, with all 6,796 pull request branches fetched), authored by the developer's own
+Counted on the author's machine: over 500 local repos plus a history-only copy of every GitHub repo
+the account can reach (with every pull request branch fetched), authored by the developer's own
 addresses or by Claude. Most carry an AI co-author line (83% in November). It is a floor: commits amended,
 squashed away or made in deleted repos are gone. The public `measure/commit_curve.py` counts the repos in
 one folder the same way; to include GitHub-only work, clone or fetch those repos into the folder first.

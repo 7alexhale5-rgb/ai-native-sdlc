@@ -42,5 +42,5 @@ here live in its `scripts/` folder):
 ## Handover at a usage limit
 
 At about 95% of the meter, every lane refreshes its resume file. At 97%, the chief writes `RESUME-COS.md`.
-When the account switches, the next chief reads it, checks every claim at the source, restarts the lanes
+When the session ends, the next chief reads it, checks every claim at the source, restarts the lanes
 that are gone from their resume files, and posts TAKES.
