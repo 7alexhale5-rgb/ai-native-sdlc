@@ -30,9 +30,10 @@ One session cannot hold a large body of work. Many sessions can, if each has one
 
 ## The room
 
-Each chief keeps one folder, copied from `templates/cos-room/`:
+Each chief keeps one folder, copied from `templates/cos-room/` in the starter kit repo (the scripts named
+here live in its `scripts/` folder):
 
-- `STATE.md`: the append-only log. Every line stamped from the clock.
+- `STATE.md` (from `STATE.template.md`): the append-only log. Every line stamped from the clock.
 - `ROSTER.md`: who is seated now. Updated in the same turn as each TAKES line.
 - `UNFINISHED-WORK.md`: every open item. Rows owned by the person are their to-do list.
 - `resume/<lane>.md`: each lane's prompt, from `LANE-PROMPT.md`, so any lane can be restarted.

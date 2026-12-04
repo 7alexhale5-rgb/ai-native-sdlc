@@ -2,7 +2,7 @@
 
 ## What it is
 
-Hooks are small scripts Claude Code runs before a tool call. A hook that exits 2 stops the call and tells Claude why. Write hooks for the few things that must never happen (destroying data, secrets in files or commands, messages to people, killing other sessions' processes), test each one against real cases, and only then turn permission prompts off.
+Hooks are small scripts Claude Code runs before a tool call. A hook that exits 2 stops the call and tells Claude why. Write hooks for the few things that must never happen (destroying data, secrets in files or commands, messages to people, killing other sessions' processes, and switching the floor itself off), test each one against real cases, and only then turn permission prompts off.
 
 ## Evidence from one developer's history
 

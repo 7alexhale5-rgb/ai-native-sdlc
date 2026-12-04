@@ -70,9 +70,10 @@ class CommitCurve(unittest.TestCase):
             "-m",
             "on a side branch",
         )
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
         self.out = os.path.join(self.root, "out.json")
 
-    def run_curve(self):
+    def run_curve(self, *extra):
         p = subprocess.run(
             [
                 sys.executable,
@@ -83,6 +84,7 @@ class CommitCurve(unittest.TestCase):
                 "dev@example.com",
                 "--json",
                 self.out,
+                *extra,
             ],
             capture_output=True,
             text=True,
@@ -102,6 +104,12 @@ class CommitCurve(unittest.TestCase):
     def test_worktree_and_repo_count_once(self):
         r = self.run_curve()
         self.assertEqual(r["repos"], 1, "a worktree shares its repo's commits")
+
+    def test_merges_left_out_unless_asked(self):
+        self.assertEqual(self.run_curve()["monthly"].get("2026-03"), 3)
+        self.assertEqual(
+            self.run_curve("--include-merges")["monthly"].get("2026-03"), 4
+        )
 
 
 if __name__ == "__main__":

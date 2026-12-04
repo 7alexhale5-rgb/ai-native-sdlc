@@ -23,11 +23,11 @@ from _lib import allow, block, read_input  # noqa: E402
 
 TICKETS = os.path.join(os.path.expanduser("~"), ".config", "claude-send-tickets")
 SERVICE = re.compile(
-    r"(mail|gmail|outlook|slack|teams|imessage|message|sms|twilio|discord|telegram|whatsapp|calendar|linkedin|sendgrid|resend|postmark|mailgun)",
+    r"(mail|gmail|outlook|slack|teams|imessage|message|sms|twilio|discord|telegram|whatsapp|calendar|gcal|linkedin|twitter|tweet|bluesky|mastodon|sendgrid|resend|postmark|mailgun)",
     re.I,
 )
 ACTION = re.compile(
-    r"(send|reply|forward|post|publish|invite|create_event|update_event|schedule)", re.I
+    r"(send|reply|forward|post|publish|invite|create_event|update_event|respond|rsvp|schedule|tweet|dm|comment)", re.I
 )
 READ_ONLY = re.compile(
     r"^(get|list|search|read|fetch|find|count)_|(^|_)(create|update|save)_draft$", re.I
@@ -36,7 +36,7 @@ BASH_SEND = re.compile(
     r"(\bsendmail\b|\bmail\s+-s\b|\bmutt\b|hooks\.slack\.com|slack\.com/api/(chat\.post|chat\.schedule|files\.upload)|"
     r"gmail\.googleapis\.com/.*/send|graph\.microsoft\.com/.*/(sendMail|reply|forward)|api\.telegram\.org/bot|"
     r"api\.twilio\.com|discord(app)?\.com/api/webhooks|api\.sendgrid\.com|api\.resend\.com|api\.postmarkapp\.com|"
-    r"api\.mailgun\.net)",
+    r"api\.mailgun\.net|osascript[^\n]*(Messages|Mail)\b[^\n]*send|\bsmtplib\b|\bmsmtp\b|\bswaks\b|\bmailx\b)",
     re.I,
 )
 

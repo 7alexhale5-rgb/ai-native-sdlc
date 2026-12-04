@@ -29,7 +29,7 @@ TOKEN_SHAPES = [
     (
         "password in a database URL",
         re.compile(
-            r"\b(postgres(ql)?|mysql|mongodb(\+srv)?)://[^:\s/]+:(?P<s>[^@\s]{6,})@"
+            r"\b(postgres(ql)?|mysql|mongodb(\+srv)?)://(?P<u>[^:\s/]+):(?P<s>[^@\s]{6,})@(?P<h>[^:/\s]+)"
         ),
     ),
 ]
@@ -39,10 +39,23 @@ DUMMY = re.compile(
 )
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "db", "postgres", "mysql"}
+LOCAL_DEFAULTS = {"postgres", "password", "root", "example", "secret", "mysql"}
+
+
+def _local_default(match):
+    """A well-known default password on a local host, as in docker-compose files and .env.example."""
+    groups = match.groupdict()
+    if "h" not in groups:
+        return False
+    return groups["h"].lower() in LOCAL_HOSTS and (groups["s"].lower() in LOCAL_DEFAULTS or groups["s"] == groups["u"])
+
+
 def find_secret(text):
     """Return the name of the first real secret shape in text, or None."""
     for name, rx in TOKEN_SHAPES:
         for match in rx.finditer(text):
-            if not DUMMY.match(match.group("s")):
-                return name
+            if DUMMY.match(match.group("s")) or _local_default(match):
+                continue
+            return name
     return None

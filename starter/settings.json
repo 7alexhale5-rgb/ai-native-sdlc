@@ -38,6 +38,15 @@
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/external_send_guard.py\""
           }
         ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/floor_guard.py\""
+          }
+        ]
       }
     ],
     "Stop": [

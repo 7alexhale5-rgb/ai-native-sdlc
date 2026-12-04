@@ -3,7 +3,8 @@
 
 Finds every git repo under a folder, reads every branch, counts each commit once (worktrees and
 clones share commits, so it dedupes by sha), keeps only commits you authored, and prints commits
-per month and per week, plus how many carry an AI co-author line.
+per month and per week, plus how many carry an AI co-author line. Merge commits are left out unless
+you pass --include-merges.
 
     python3 measure/commit_curve.py --root ~/code
     python3 measure/commit_curve.py --root ~/code --email me@example.com --email work@example.com --since 2025-01
@@ -88,6 +89,7 @@ def main():
     )
     ap.add_argument("--since", default="", help="first month to show, YYYY-MM")
     ap.add_argument("--depth", type=int, default=6, help="how deep to look for repos")
+    ap.add_argument("--include-merges", action="store_true", help="count merge commits too (left out by default)")
     ap.add_argument("--json", help="also write the tables to this file")
     a = ap.parse_args()
     emails = {e.lower() for e in (a.email or [])}
@@ -106,7 +108,7 @@ def main():
     mine = {
         h: c
         for h, c in read_commits(repos).items()
-        if c["email"] in emails and c["date"][:7] >= a.since
+        if c["email"] in emails and c["date"][:7] >= a.since and (a.include_merges or not c["merge"])
     }
     month = collections.Counter(c["date"][:7] for c in mine.values())
     agent = collections.Counter(

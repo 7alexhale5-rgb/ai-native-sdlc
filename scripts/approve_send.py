@@ -28,12 +28,17 @@ def main():
         tty = open("/dev/tty", "r+")
     except OSError:
         sys.exit("refused: no terminal. A person must run this at their own terminal.")
-    tool_input = json.loads(a.input)
+    try:
+        tool_input = json.loads(a.input)
+    except json.JSONDecodeError as e:
+        sys.exit(f"--input is not valid JSON: {e}")
     tty.write(json.dumps({"tool": a.tool, "input": tool_input}, indent=2) + "\n")
     code = "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(4))
     tty.write(f"Type {code} to approve sending exactly this: ")
     tty.flush()
-    if tty.readline().strip() != code:
+    answer = tty.readline().strip()
+    tty.close()
+    if answer != code:
         sys.exit("not approved")
     raw = json.dumps(
         {"tool": a.tool, "input": tool_input}, sort_keys=True, separators=(",", ":")

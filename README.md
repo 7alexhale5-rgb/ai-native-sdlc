@@ -16,10 +16,11 @@ Oct   11,480  ########################################
 Nov   10,305  ####################################
 ```
 
-Counted with `measure/commit_curve.py` over 510 local repo stores and every GitHub repo the account can
-reach (151, with all 6,796 pull request branches), authored by the developer's own addresses or by Claude.
-Most carry an AI co-author line (83% in November). It is a floor: commits amended, squashed away or made
-in deleted repos are gone, and session logs show some of those.
+Counted on the author's machine: 510 local repo stores plus a history-only copy of every GitHub repo
+the account can reach (151, with all 6,796 pull request branches fetched), authored by the developer's own
+addresses or by Claude. Most carry an AI co-author line (83% in November). It is a floor: commits amended,
+squashed away or made in deleted repos are gone. The public `measure/commit_curve.py` counts the repos in
+one folder the same way; to include GitHub-only work, clone or fetch those repos into the folder first.
 
 Commits are a rough signal. Small commits are part of the method. What matters is that the work shipped,
 and the pieces below are how it shipped safely.
@@ -50,7 +51,7 @@ All twelve, with the dated evidence and how each goes wrong: [docs/](docs/README
 | Minutes  | Do                                                                                                      | See                                                                                   |
 | -------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | 0 to 10  | Run the measure script on your repos.                                                                   | Your own curve.                                                                       |
-| 10 to 25 | `./install.sh ~/code/sandbox --apply`, then fix the bug in [demo/](demo/README.md) with the proof loop. | Define fixed, reproduce, fix, replay.                                                 |
+| 10 to 25 | `./install.sh ~/code/sandbox --apply`, copy [demo/](demo/README.md) into the sandbox, then fix its bug with the proof loop. | Define fixed, reproduce, fix, replay.                                                 |
 | 25 to 40 | `python3 scripts/enable_no_prompts.py --project ~/code/sandbox --apply`                                 | The floor tests run first; then ask Claude for a force-push and watch it get blocked. |
 | 40 to 60 | Copy [templates/cos-room/](templates/cos-room/STATE.template.md), start one chief and two lanes.                 | Lanes post to STATE; `check_merge.py` decides what "merged" means.                    |
 
@@ -58,7 +59,7 @@ All twelve, with the dated evidence and how each goes wrong: [docs/](docs/README
 
 | Folder                                                   | What                                                                                             |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [starter/](starter/CLAUDE.md)                            | A project `CLAUDE.md`, a settings file (prompts on), six safety hooks, five reference docs       |
+| [starter/](starter/CLAUDE.md)                            | A project `CLAUDE.md`, a settings file (prompts on), seven safety hooks, five reference docs       |
 | [scripts/](scripts/)                                     | Turn prompts off safely, check a merge, check a STATE log, check a lane prompt, approve one send |
 | [templates/cos-room/](templates/cos-room/LANE-PROMPT.md) | The chief of staff room: STATE, roster, open work, lane prompt, handover                         |
 | [measure/](measure/commit_curve.py)                      | Your commit curve                                                                                |

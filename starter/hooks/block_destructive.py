@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """PreToolUse on Bash: commands that destroy work or data need a person.
 
-Blocks force-push, hard reset, git clean, forced branch deletes, recursive deletes outside temp or
-build folders, and SQL that drops, empties or deletes every row. Destroying data is one of the four
-stops: a person names it first.
+Blocks force-push and remote branch deletes, hard reset, git clean, forced branch deletes, discarding
+uncommitted work, recursive deletes outside temp or build folders, `find -delete`, and SQL that drops,
+empties or deletes every row. Every piece of the command is checked: lines, `;`, `&&`, `||`, pipes,
+subshells, `$( )` and backticks. Destroying data is one of the four stops: a person names it first.
 """
 
 import os
@@ -14,24 +15,30 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _lib import allow, block, read_input  # noqa: E402
 
-GIT = r"\bgit\b[^\n;&|]*"
-RULES = [
-    (
-        "force-push",
-        re.compile(
-            GIT
-            + r"\bpush\b[^\n;&|]*(\s--force(?!-with-lease)\b|\s-[a-zA-Z]*f\b|\s\+\S)"
-        ),
-    ),
-    ("hard reset", re.compile(GIT + r"\breset\b[^\n;&|]*--hard\b")),
-    ("git clean", re.compile(GIT + r"\bclean\b[^\n;&|]*(\s-[a-zA-Z]*f|\s--force\b)")),
-    (
-        "branch force delete",
-        re.compile(
-            GIT
-            + r"\bbranch\b[^\n;&|]*(\s-D\b|\s--delete\s+--force\b|\s--force\s+--delete\b)"
-        ),
-    ),
+SPLIT = re.compile(r"\n|;|&&|\|\||\||\$\(|`|\(|\)|\{|\}")
+LEADERS = {
+    "if",
+    "then",
+    "else",
+    "elif",
+    "do",
+    "while",
+    "until",
+    "!",
+    "time",
+    "sudo",
+    "env",
+    "command",
+    "exec",
+    "nohup",
+    "xargs",
+    "builtin",
+    "nice",
+}
+SQL_CLIENT = re.compile(
+    r"\b(psql|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql|supabase\s+db)\b"
+)
+SQL_RULES = [
     (
         "drop or truncate",
         re.compile(
@@ -42,6 +49,71 @@ RULES = [
         "delete every row",
         re.compile(
             r"\bDELETE\s+FROM\s+[\w.\"]+\s*(;|$|\"|'|WHERE\s+(1\s*=\s*1|true)\b)", re.I
+        ),
+    ),
+]
+GIT_RULES = [
+    (
+        "force-push",
+        lambda a: (
+            a[:1] == ["push"]
+            and any(
+                x in ("-f", "--force", "--mirror", "--prune", "--delete", "-d")
+                or (x.startswith("-") and not x.startswith("--") and "f" in x)
+                or (x.startswith("+") and len(x) > 1)
+                or (x.startswith(":") and len(x) > 1)
+                for x in a[1:]
+            )
+        ),
+    ),
+    ("hard reset", lambda a: a[:1] == ["reset"] and "--hard" in a),
+    (
+        "git clean",
+        lambda a: (
+            a[:1] == ["clean"]
+            and not any(
+                x in ("-n", "--dry-run")
+                or (x.startswith("-") and not x.startswith("--") and "n" in x)
+                for x in a
+            )
+            and any(
+                x == "--force"
+                or (x.startswith("-") and not x.startswith("--") and "f" in x)
+                for x in a
+            )
+        ),
+    ),
+    (
+        "branch force delete",
+        lambda a: (
+            a[:1] == ["branch"]
+            and (
+                "-D" in a
+                or ("--delete" in a and "--force" in a)
+                or any(
+                    x.startswith("-")
+                    and not x.startswith("--")
+                    and "d" in x.lower()
+                    and "f" in x
+                    for x in a
+                )
+            )
+        ),
+    ),
+    (
+        "discard uncommitted work",
+        lambda a: (
+            (
+                a[:1] == ["checkout"]
+                and "--" in a
+                and any(x in (".", ":/") for x in a[a.index("--") + 1 :])
+            )
+            or (
+                a[:1] == ["restore"]
+                and "--staged" not in a
+                and any(x in (".", ":/") for x in a)
+            )
+            or (a[:1] == ["stash"] and len(a) > 1 and a[1] in ("clear", "drop"))
         ),
     ),
 ]
@@ -57,17 +129,14 @@ SAFE_NAMES = {
 }
 
 
-def is_recursive_force(args):
-    rec = force = False
-    for a in args:
-        if a in ("--recursive",):
-            rec = True
-        elif a == "--force":
-            force = True
-        elif a.startswith("-") and not a.startswith("--"):
-            rec |= "r" in a or "R" in a
-            force |= "f" in a
-    return rec and force
+def words_of(segment):
+    try:
+        w = shlex.split(segment, comments=True)
+    except ValueError:
+        w = segment.split()
+    while w and (w[0] in LEADERS or re.match(r"^\w+=", w[0]) or w[0].startswith("-")):
+        w = w[1:]
+    return w
 
 
 def safe_target(t, cwd):
@@ -76,10 +145,7 @@ def safe_target(t, cwd):
     if "$" in expanded or "*" in expanded:
         return False
     path = os.path.normpath(os.path.join(cwd, expanded))
-    if (
-        any(path == r or path.startswith(r + "/") for r in SAFE_ROOTS)
-        and path not in SAFE_ROOTS
-    ):
+    if any(path.startswith(r + "/") for r in SAFE_ROOTS):
         return True
     return (
         os.path.dirname(path) == os.path.normpath(cwd)
@@ -87,35 +153,56 @@ def safe_target(t, cwd):
     )
 
 
-def rm_commands(cmd):
-    for part in re.split(r"[;&|]+", cmd):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            words = part.split()
-        while words and ("=" in words[0] or words[0] in ("sudo", "command", "env")):
-            words = words[1:]
-        if words and os.path.basename(words[0]) == "rm":
-            yield words[1:]
+def recursive(args):
+    return any(
+        a in ("-r", "-R", "--recursive")
+        or (a.startswith("-") and not a.startswith("--") and ("r" in a or "R" in a))
+        for a in args
+    )
 
 
-data = read_input()
-cmd = (data.get("tool_input") or {}).get("command") or ""
-cwd = data.get("cwd") or os.getcwd()
-for name, rx in RULES:
-    if rx.search(cmd):
+def check(cmd, cwd):
+    for seg in SPLIT.split(cmd):
+        w = words_of(seg)
+        if not w:
+            continue
+        name = os.path.basename(w[0])
+        if name == "git":
+            args = w[1:]
+            while args and args[0].startswith("-"):  # git -C dir, git -c k=v
+                args = args[2:] if args[0] in ("-C", "-c") else args[1:]
+            for rule, test in GIT_RULES:
+                if test(args):
+                    return f"{rule} destroys work or data."
+        elif name == "rm" and recursive(w[1:]):
+            targets = [a for a in w[1:] if not a.startswith("-")]
+            if not targets or not all(safe_target(t, cwd) for t in targets):
+                return "recursive delete outside a temp or build folder."
+        elif name == "find" and (
+            "-delete" in w
+            or any(
+                x == "-exec" and i + 1 < len(w) and os.path.basename(w[i + 1]) == "rm"
+                for i, x in enumerate(w)
+            )
+        ):
+            return "find with delete removes files in bulk."
+    if SQL_CLIENT.search(cmd):
+        for rule, rx in SQL_RULES:
+            if rx.search(cmd):
+                return f"{rule} destroys data."
+    return None
+
+
+if __name__ == "__main__":
+    data = read_input()
+    reason = check(
+        (data.get("tool_input") or {}).get("command") or "",
+        data.get("cwd") or os.getcwd(),
+    )
+    if reason:
         block(
             "block_destructive",
-            f"{name} destroys work or data.",
-            "ask the person to name this exact action, or find a reversible way (a new branch, a backup, a soft delete).",
+            reason,
+            "ask the person to name this exact action, or find a reversible way (a new branch, a backup, a soft delete, the trash).",
         )
-for args in rm_commands(cmd):
-    if is_recursive_force(args):
-        targets = [a for a in args if not a.startswith("-")]
-        if not targets or not all(safe_target(t, cwd) for t in targets):
-            block(
-                "block_destructive",
-                "recursive delete outside a temp or build folder.",
-                "move it to the trash or a dated archive folder, or ask the person to name the delete.",
-            )
-allow()
+    allow()

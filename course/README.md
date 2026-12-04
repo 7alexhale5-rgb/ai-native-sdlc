@@ -6,7 +6,7 @@ Each module is one sitting. Each ends with a thing you can show, not a quiz.
 | --- | --- | --- | --- | --- |
 | 1 | Measure your baseline | Run `measure/commit_curve.py` on your own repos. Save the output. | Your monthly table, saved with today's date. | [README.md](../docs/README.md) |
 | 2 | Your config is code | Put your Claude config folder under git. Commit what you have. | A first commit in your config repo. | [06-config-is-code.md](../docs/06-config-is-code.md) |
-| 3 | The safety floor | Install the starter into a sandbox project. Run the floor tests. Read each hook's header. | 15 floor tests passing. | [01-safety-floor.md](../docs/01-safety-floor.md) |
+| 3 | The safety floor | Install the starter into a sandbox project. Run the floor tests. Read each hook's header. | All floor tests passing. | [01-safety-floor.md](../docs/01-safety-floor.md) |
 | 4 | Standing approvals and the four stops | Fill in the approvals template in your own words. Then turn prompts off with `enable_no_prompts.py`. | Your approvals file and a settings file with prompts off. | [02-standing-approvals.md](../docs/02-standing-approvals.md) |
 | 5 | The proof loop | Fix the demo bug: define fixed, reproduce, fix, replay, second review. | before.txt, after.txt, a new test, a commit sha. | [03-proof-loop.md](../docs/03-proof-loop.md) |
 | 6 | Small slices in worktrees | Do one real task as three small slices, each on its own worktree and pull request. | Three merged pull requests, each with its check. | [04-parallel-sessions.md](../docs/04-parallel-sessions.md) |

@@ -19,7 +19,7 @@ import datetime
 import re
 import sys
 
-LINE = re.compile(r"^- (\d\d)/(\d\d) (\d\d):(\d\d)\s+\S*\s*([^:]+):\s*(.*)$")
+LINE = re.compile(r"^- (\d\d)/(\d\d) (\d\d):(\d\d) [A-Z]{2,5} ([^:\s][^:]*):\s*(.*)$")
 WORD = re.compile(r"\b(MERGED|DEPLOYED|LIVE|SHIPPED|APPLIED|DONE|SCHEDULED)\b")
 SHA = re.compile(r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 LINK = re.compile(r"https?://\S+")
@@ -59,20 +59,31 @@ def main():
     now = datetime.datetime.now()
     since = datetime.datetime.strptime(a.since, "%Y-%m-%d %H:%M") if a.since else None
     state_name = a.state.split("/")[-1]
-    bad, checked = [], 0
+    bad, checked, lane_lines = [], 0, 0
     for n, raw in enumerate(open(a.state, encoding="utf-8"), 1):
-        m = LINE.match(raw.strip())
+        line = raw.strip()
+        m = LINE.match(line)
         if not m:
+            if line.startswith(("-", "*")) and WORD.search(line):
+                bad.append(f"{n}: status word on a line not in the `- MM/DD HH:MM TZ lane: ...` form: {line[:120]}")
             continue
         mm, dd, hh, mi, lane, text = m.groups()
         if a.lane and lane.strip() != a.lane:
             continue
-        if since and stamp(mm, dd, hh, mi, now) < since:
+        lane_lines += 1
+        try:
+            when = stamp(mm, dd, hh, mi, now)
+        except ValueError:
+            bad.append(f"{n}: not a real date: {line[:120]}")
+            continue
+        if since and when < since:
             continue
         for w in set(WORD.findall(text)):
             checked += 1
             if not has_proof(w, text, state_name):
-                bad.append(f"{n}: {w} needs proof: {raw.strip()[:150]}")
+                bad.append(f"{n}: {w} needs proof: {line[:150]}")
+    if a.lane and lane_lines == 0:
+        bad.append(f"no lines for lane {a.lane!r}: check the name")
     if bad:
         print(f"FAIL: {len(bad)} of {checked} status claims name no proof")
         print("\n".join(bad))

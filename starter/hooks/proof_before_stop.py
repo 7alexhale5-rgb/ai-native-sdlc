@@ -15,12 +15,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _lib import read_input  # noqa: E402
 
 CLAIM = re.compile(
-    r"\b(it'?s |is |are |now |all )?(done|fixed|merged|deployed|shipped|live|passing|complete[d]?)\b",
+    r"(^|[.!:]\s+|\n)\s*(done|fixed|merged|deployed|shipped|it'?s live)\b(?!\?)"
+    r"|\b(is|are|was|were|now|has been|have been)\s+(done|fixed|merged|deployed|shipped|live|passing)\b(?![^.\n]*\?)",
     re.I,
 )
+NEGATED = re.compile(r"\b(not|isn'?t|aren'?t|wasn'?t|never|no longer)\s+(yet\s+)?(been\s+)?(done|fixed|merged|deployed|shipped|live|passing)\b", re.I)
 PROOF = re.compile(
-    r"(\b[0-9a-f]{7,40}\b|https?://\S+|\brun\s*(id)?\s*[#:]?\s*\w*\d|\b\d+\s+(passed|tests?\s+pass)|exit\s*(code\s*)?0\b|not verified|unverified|could not verify)",
-    re.I,
+    r"(\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b|https?://\S+|\brun\s+(id\s+)?[\w-]*\d|\b\d+\s+(passed|tests?\s+pass)"
+    r"|exit\s*(code\s*)?0\b|(?i:not verified|unverified|could not verify))"
 )
 
 
@@ -57,7 +59,7 @@ if data.get("stop_hook_active"):
 text = data.get("last_assistant_message") or last_assistant_text(
     data.get("transcript_path") or ""
 )
-if CLAIM.search(text) and not PROOF.search(text):
+if CLAIM.search(NEGATED.sub("", text)) and not PROOF.search(text):
     print(
         json.dumps(
             {

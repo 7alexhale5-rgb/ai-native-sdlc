@@ -15,7 +15,7 @@ from _lib import allow, block, read_input  # noqa: E402
 from secret_patterns import find_secret  # noqa: E402
 
 INLINE_ASSIGN = re.compile(
-    r"\b(export\s+)?[A-Z0-9_]*(API_KEY|SECRET|TOKEN|PASSWORD)[A-Z0-9_]*=(['\"]?)([A-Za-z0-9_\-./+=]{16,})\3"
+    r"\b(export\s+)?(?![A-Z0-9_]*_(FILE|PATH|NAME|URL|DIR)=)[A-Z0-9_]*(API_KEY|SECRET|TOKEN|PASSWORD)[A-Z0-9_]*=(['\"]?)([A-Za-z0-9_\-./+=]{16,})\4"
 )
 
 data = read_input()
@@ -23,7 +23,7 @@ cmd = (data.get("tool_input") or {}).get("command") or ""
 name = find_secret(cmd)
 if not name:
     m = INLINE_ASSIGN.search(cmd)
-    if m and not m.group(4).startswith("$"):
+    if m and not m.group(5).startswith("$"):
         name = "secret assigned inline"
 if name:
     block(

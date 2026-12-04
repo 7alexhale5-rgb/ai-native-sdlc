@@ -14,7 +14,7 @@ import sys
 
 REQUIRED = ["Goal", "Why", "Inputs", "Verified state", "Constraints", "Only a person", "Protocol", "Done check", "Open questions", "Report"]
 TEMPLATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "cos-room", "LANE-PROMPT.md")
-PLACEHOLDER = re.compile(r"<(lane|lane name|one-line job|n|date|time|placeholder)[^>]*>", re.I)
+PLACEHOLDER = re.compile(r"<(lane|lane name|one-line job|n|n\+1|date|time|placeholder)>")
 
 
 def sections(text):
@@ -37,6 +37,8 @@ def main():
         body = got.get(name)
         if body is None:
             problems.append(f"missing: {name}")
+        elif name == "Open questions" and norm(body).rstrip(".").lower() == "none":
+            continue
         elif len(re.sub(r"[\s<>_.-]|TODO|TBD", "", body)) < 10:
             problems.append(f"empty: {name}")
         elif norm(body) == sample.get(name):

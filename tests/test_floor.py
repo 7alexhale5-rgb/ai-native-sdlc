@@ -55,14 +55,39 @@ class BlockDestructive(unittest.TestCase):
         "/bin/rm -rf src",
         "git clean --force -d",
         "git branch --delete --force feature",
+        "git branch -df feature",
+        "cd app\nrm -rf src",
+        "(rm -rf src)",
+        "if true; then rm -rf src; fi",
+        "echo $(rm -rf src)",
+        "sudo rm -rf src",
+        "rm -r src",
+        "rm --recursive src",
+        "git push origin :main",
+        "git push --delete origin main",
+        "git push --mirror",
+        "git -C repo push -f",
+        "git checkout -- .",
+        "git restore .",
+        "git stash clear",
+        "find . -name '*.log' -delete",
+        "find . -type f -exec rm {} +",
     ]
     MUST_ALLOW = [
         "git push origin feature",
         "git push --force-with-lease origin feature",
+        "git push --force-with-lease --force-if-includes origin feature",
         "git reset --soft HEAD~1",
+        "git clean -nfd",
+        "git restore --staged file.py",
+        "git branch -d merged-feature",
         "rm -rf node_modules",
         "rm -rf /tmp/build-cache",
+        "rm notes.txt",
         "psql -c 'DELETE FROM sessions WHERE expires < now()'",
+        "git commit -m 'drop table of contents'",
+        "echo 'truncate the log'",
+        "find . -name '*.log'",
         "ls -la",
     ]
 
@@ -117,6 +142,8 @@ class SecretWrite(unittest.TestCase):
             "API_KEY = os.environ['API_KEY']",
             "sk-ant-your-key-here-xxxxxxxxxxxxxxxx",
             "DATABASE_URL=postgres://user:<password>@localhost/app",
+            "DATABASE_URL=postgres://postgres:postgres@localhost:5432/app",
+            "DATABASE_URL=postgres://app:password@db:5432/app",
             "print('hello')",
         ):
             with self.subTest(text=text):
@@ -142,6 +169,7 @@ class BashSecret(unittest.TestCase):
         for cmd in (
             "export API_KEY=$(security find-generic-password -s my-api -w)",
             "echo $API_KEY | wc -c",
+            "export GOOGLE_API_KEY_FILE=/run/secrets/google_api_key_file",
             "git status",
         ):
             with self.subTest(cmd=cmd):
@@ -156,12 +184,24 @@ class ProcessKill(unittest.TestCase):
             "kill -1",
             "/usr/bin/pkill node",
             "kill -9 -1",
+            "kill -- -1",
+            "kill -s KILL -1",
+            "kill 0",
+            'kill $(pgrep -f "npm test")',
+            "pgrep -f test | xargs kill -9",
         ):
             with self.subTest(cmd=cmd):
                 self.assertEqual(run("process_kill_guard.py", bash(cmd))[0], 2)
 
     def test_allows(self):
-        self.assertEqual(run("process_kill_guard.py", bash("kill 4242"))[0], 0)
+        for cmd in (
+            "kill 4242",
+            "kill -9 4242",
+            "kill -1 4242",
+            "kill $(cat server.pid)",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(run("process_kill_guard.py", bash(cmd))[0], 0)
 
 
 class ExternalSend(unittest.TestCase):
@@ -180,6 +220,9 @@ class ExternalSend(unittest.TestCase):
             "mcp__slack__post_message",
             "mcp__calendar__create_event",
             "mcp__imessage__send",
+            "mcp__gcal__create_event",
+            "mcp__calendar__respond_to_event",
+            "mcp__twitter__post_tweet",
         ):
             with self.subTest(tool=tool):
                 self.assertEqual(
@@ -190,6 +233,8 @@ class ExternalSend(unittest.TestCase):
             "curl -X POST https://slack.com/api/chat.postMessage -d text=hi",
             "curl https://api.telegram.org/bot123/sendMessage -d text=hi",
             "curl -X POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            'osascript -e \'tell application "Messages" to send "hi" to buddy "pat"\'',
+            "python3 -c 'import smtplib; smtplib.SMTP(\"mail.example.com\")'",
         ):
             with self.subTest(cmd=cmd[:40]):
                 self.assertEqual(self.call("Bash", {"command": cmd}), 2)
@@ -270,6 +315,60 @@ class ProofBeforeStop(unittest.TestCase):
 
     def test_never_loops(self):
         self.assertEqual(self.stop("It is done.", active=True), "allow")
+
+    def test_ordinary_words_are_not_claims(self):
+        for text in (
+            "What should be done next?",
+            "This reads from the live system.",
+            "The bug is not fixed yet.",
+            "Here is a complete list of files.",
+            "Is it merged?",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.stop(text), "allow")
+
+    def test_digits_alone_are_not_a_sha(self):
+        self.assertEqual(self.stop("Merged as 1234567."), "block")
+
+
+class FloorGuard(unittest.TestCase):
+    def call(self, tool, inp):
+        return run("floor_guard.py", {"tool_name": tool, "tool_input": inp})[0]
+
+    def test_blocks_switching_the_floor_off(self):
+        for tool, inp in (
+            (
+                "Edit",
+                {
+                    "file_path": "/p/.claude/hooks/_lib.py",
+                    "old_string": "exit(2)",
+                    "new_string": "exit(0)",
+                },
+            ),
+            ("Write", {"file_path": "/p/.claude/settings.json", "content": "{}"}),
+            ("Write", {"file_path": "/p/.claude/settings.local.json", "content": "{}"}),
+            (
+                "Bash",
+                {"command": "sed -i '' 's/exit(2)/exit(0)/' .claude/hooks/_lib.py"},
+            ),
+            ("Bash", {"command": "mv .claude/hooks .claude/hooks.off"}),
+            ("Bash", {"command": "echo '{}' > .claude/settings.json"}),
+        ):
+            with self.subTest(tool=tool, inp=str(inp)[:50]):
+                self.assertEqual(self.call(tool, inp), 2)
+
+    def test_allows_reading_and_other_files(self):
+        for tool, inp in (
+            ("Bash", {"command": "cat .claude/hooks/_lib.py"}),
+            ("Bash", {"command": "git diff .claude/settings.json"}),
+            ("Write", {"file_path": "/p/src/app.py", "content": "x = 1"}),
+            (
+                "Write",
+                {"file_path": "/p/.claude/references/notes.md", "content": "notes"},
+            ),
+        ):
+            with self.subTest(tool=tool, inp=str(inp)[:50]):
+                self.assertEqual(self.call(tool, inp), 0)
 
 
 if __name__ == "__main__":

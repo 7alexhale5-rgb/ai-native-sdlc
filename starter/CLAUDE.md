@@ -16,13 +16,12 @@ Only four things wait for a person. Everything else runs to the end without aski
 4. A password or a 2FA code.
 
 The hooks in `.claude/hooks/` enforce stops 1 and 2 at the tool level, so they hold even with permission
-prompts off. See `references/standing-approvals.md` for what is approved ahead of time.
+prompts off. See `.claude/references/standing-approvals.md` for what is approved ahead of time.
 
 ## Proof before "done"
 
 Never say done, fixed, merged or live without the proof on the same line: a commit sha, a link, a run id,
-or a test result read back. If something is not verified, say so plainly. `scripts/check_merge.py` decides
-"merged"; a message saying so does not.
+or a test result read back. If something is not verified, say so plainly. `scripts/check_merge.py` (in the starter kit repo) decides "merged"; a message saying so does not.
 
 ## Truth before claims
 
@@ -32,7 +31,7 @@ or inferred (say so, or cut it). A document is a claim about the system; the run
 ## How work flows
 
 Small slices, each on its own branch or worktree, each with a check after it. The loop is in
-`references/development-protocol.md`: intake, build, verify, ship, close.
+`.claude/references/development-protocol.md`: intake, build, verify, ship, close.
 
 ## Plain words
 
