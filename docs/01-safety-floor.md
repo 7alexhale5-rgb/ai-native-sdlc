@@ -6,7 +6,7 @@ Hooks are small scripts Claude Code runs before a tool call. A hook that exits 2
 
 ## Evidence from one developer's history
 
-In the author's history the biggest one-week jump came the week the floor list was written (one day) and prompts went off (the next day): 2,472 commits against 1,139 the week before. Other changes landed that same week, so this is timing, not proof of cause.
+The week the floor list was written (one day) and prompts went off (the next day), the author's commits went from 1,917 to 2,966, and the month went from 5,965 (September) to 11,480 (October). Other changes landed that same week, so this is timing, not proof of cause.
 
 ## Start here
 

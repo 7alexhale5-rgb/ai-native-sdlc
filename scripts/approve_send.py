@@ -23,9 +23,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=True)
     ap.add_argument("--input", required=True, help="the exact tool input, as JSON")
-    ap.add_argument(
-        "--project", default=os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd())
-    )
     a = ap.parse_args()
     try:
         tty = open("/dev/tty", "r+")
@@ -42,8 +39,8 @@ def main():
         {"tool": a.tool, "input": tool_input}, sort_keys=True, separators=(",", ":")
     )
     h = hashlib.sha256(raw.encode()).hexdigest()
-    folder = os.path.join(a.project, ".claude", "send-tickets")
-    os.makedirs(folder, exist_ok=True)
+    folder = os.path.join(os.path.expanduser("~"), ".config", "claude-send-tickets")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
     with open(os.path.join(folder, h + ".json"), "w") as f:
         json.dump({"expires": time.time() + 900, "tool": a.tool}, f)
     print(f"approved once, for 15 minutes: {h[:12]}")

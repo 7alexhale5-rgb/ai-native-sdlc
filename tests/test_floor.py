@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOOKS = os.path.join(ROOT, "starter", "hooks")
+HOOKS = os.environ.get("FLOOR_HOOKS_DIR") or os.path.join(ROOT, "starter", "hooks")
 FAKE_ANTHROPIC = "sk-ant-" + "a1B2" * 8
 FAKE_GITHUB = "gh" + "p_" + "Z9y8" * 9
 FAKE_AWS = "AKIA" + "QWERTYUIOPASDFGH"
@@ -47,6 +47,14 @@ class BlockDestructive(unittest.TestCase):
         "psql -c 'DROP TABLE users'",
         'psql -c "TRUNCATE orders"',
         "psql -c 'DELETE FROM users;'",
+        "psql -c 'DELETE FROM users WHERE 1=1'",
+        "rm -rf /tmp/../etc",
+        "rm -rf node_modules/../src",
+        "rm -rf $HOME/projects",
+        "rm --recursive --force src",
+        "/bin/rm -rf src",
+        "git clean --force -d",
+        "git branch --delete --force feature",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -96,10 +104,19 @@ class SecretWrite(unittest.TestCase):
         }
         self.assertEqual(run("secret_write_guard.py", payload)[0], 2)
 
+    def test_placeholder_words_in_user_or_host_do_not_hide_a_password(self):
+        url = "postgres://youruser:" + "S3cret99" + "x@db.example.com/app"
+        payload = {
+            "tool_name": "Write",
+            "tool_input": {"content": f"DATABASE_URL={url}"},
+        }
+        self.assertEqual(run("secret_write_guard.py", payload)[0], 2)
+
     def test_allows_placeholders_and_code(self):
         for text in (
             "API_KEY = os.environ['API_KEY']",
             "sk-ant-your-key-here-xxxxxxxxxxxxxxxx",
+            "DATABASE_URL=postgres://user:<password>@localhost/app",
             "print('hello')",
         ):
             with self.subTest(text=text):
@@ -133,7 +150,13 @@ class BashSecret(unittest.TestCase):
 
 class ProcessKill(unittest.TestCase):
     def test_blocks(self):
-        for cmd in ('pkill -f "npm test"', "killall node", "kill -1"):
+        for cmd in (
+            'pkill -f "npm test"',
+            "killall node",
+            "kill -1",
+            "/usr/bin/pkill node",
+            "kill -9 -1",
+        ):
             with self.subTest(cmd=cmd):
                 self.assertEqual(run("process_kill_guard.py", bash(cmd))[0], 2)
 
@@ -144,7 +167,7 @@ class ProcessKill(unittest.TestCase):
 class ExternalSend(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
-        self.env = {"CLAUDE_PROJECT_DIR": self.tmp}
+        self.env = {"HOME": self.tmp}
 
     def call(self, tool, inp):
         return run(
@@ -162,15 +185,28 @@ class ExternalSend(unittest.TestCase):
                 self.assertEqual(
                     self.call(tool, {"to": "pat@example.com", "body": "hi"}), 2
                 )
-        self.assertEqual(
-            self.call(
-                "Bash",
+        for cmd in (
+            "curl -X POST https://hooks.slack.com/services/T/B/C -d '{}'",
+            "curl -X POST https://slack.com/api/chat.postMessage -d text=hi",
+            "curl https://api.telegram.org/bot123/sendMessage -d text=hi",
+            "curl -X POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        ):
+            with self.subTest(cmd=cmd[:40]):
+                self.assertEqual(self.call("Bash", {"command": cmd}), 2)
+
+    def test_blocks_touching_tickets(self):
+        for tool, inp in (
+            (
+                "Write",
                 {
-                    "command": "curl -X POST https://hooks.slack.com/services/T/B/C -d '{}'"
+                    "file_path": "~/.config/claude-send-tickets/abc.json",
+                    "content": "{}",
                 },
             ),
-            2,
-        )
+            ("Bash", {"command": "echo {} > ~/.config/claude-send-tickets/abc.json"}),
+        ):
+            with self.subTest(tool=tool):
+                self.assertEqual(self.call(tool, inp), 2)
 
     def test_allows_drafts_reads_and_agents(self):
         for tool in (
@@ -194,7 +230,7 @@ class ExternalSend(unittest.TestCase):
         import time
 
         h = hashlib.sha256(raw.encode()).hexdigest()
-        folder = os.path.join(self.tmp, ".claude", "send-tickets")
+        folder = os.path.join(self.tmp, ".config", "claude-send-tickets")
         os.makedirs(folder)
         with open(os.path.join(folder, h + ".json"), "w") as f:
             json.dump({"expires": time.time() + 60}, f)

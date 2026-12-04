@@ -6,7 +6,7 @@ Turn your repeated ways of working into skills (saved instructions Claude loads 
 
 ## Evidence from one developer's history
 
-The author's first 25 skills were written in the first month; commits went from 13 the month before to 377 that month.
+The author's first 25 skills were written in the first month; commits went from 106 the month before to 589 that month.
 
 ## Start here
 

@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _lib import allow, block, read_input  # noqa: E402
 
 PATTERN_KILL = re.compile(
-    r"(^|[;&|\s])(pkill\b|killall\b|kill\s+-1\b|kill\s+-9\s+-1\b)"
+    r"(^|[;&|\s/])(pkill|killall)\b|(^|[;&|\s/])kill\s+(-\w+\s+)?-1\b"
 )
 
 data = read_input()

@@ -6,7 +6,7 @@ End every turn with the work done, not with a list of next steps. The only reaso
 
 ## Evidence from one developer's history
 
-The week this was granted in writing, commits went from 484 to 827.
+The week this was granted in writing, commits went from 602 to 1,013.
 
 ## Start here
 

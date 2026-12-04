@@ -63,7 +63,7 @@ def read_commits(repos):
             errors="replace",
         ).stdout
         for rec in out.split(END):
-            p = rec.strip().split(SEP)
+            p = rec.strip("\n").split(SEP)
             if len(p) == 5 and p[0] not in commits:
                 commits[p[0]] = {
                     "date": p[1],

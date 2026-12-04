@@ -6,7 +6,7 @@ Every piece of work moves through intake, pre-build, build, verify, ship and clo
 
 ## Evidence from one developer's history
 
-The week the protocol skill, the "cover everything" checklist and the truth-before-claims rule landed, commits went from 375 to 1,101. Four changes landed that week.
+The week the protocol skill, the "cover everything" checklist and the truth-before-claims rule landed, commits went from 411 to 1,286, the biggest one-week jump in the year. Four changes landed that week.
 
 ## Start here
 

@@ -4,8 +4,10 @@
     python3 scripts/check_merge.py --repo ~/code/my-app --sha 3f9c2ab            # is this commit on main?
     python3 scripts/check_merge.py --repo ~/code/my-app --pr 42                  # is PR 42 merged? (needs gh)
 
-Fetches first, then checks the commit is reachable from origin/<branch>. For a pull request it asks
-GitHub for the merge commit and checks that too. Exit 0 = merged, 1 = not merged, 2 = could not check.
+Fetches first; if the fetch fails it says so and exits 2, because a stale local copy can be wrong.
+A commit is merged when it is reachable from origin/<branch>. A pull request is merged when GitHub
+says MERGED and its merge commit (squash or merge) is on origin/<branch>; a rebase merge has no merge
+commit, so GitHub's MERGED state is the proof there. Exit 0 = merged, 1 = not merged, 2 = could not check.
 """
 
 import argparse
@@ -26,23 +28,32 @@ def main():
     g.add_argument("--sha")
     g.add_argument("--pr", type=int)
     a = ap.parse_args()
-    if git(a.repo, "fetch", "-q", "origin", a.branch).returncode != 0:
-        print("could not fetch origin; checking the local copy only")
+    f = git(a.repo, "fetch", "-q", "origin", a.branch)
+    if f.returncode != 0:
+        print("COULD NOT CHECK: fetch from origin failed:", f.stderr.strip()[:200])
+        sys.exit(2)
     sha = a.sha
     if a.pr:
         r = subprocess.run(
-            ["gh", "pr", "view", str(a.pr), "--json", "state,mergeCommit"],
+            ["gh", "pr", "view", str(a.pr), "--json", "state,mergeCommit,mergedAt"],
             capture_output=True,
             text=True,
             cwd=a.repo,
         )
         if r.returncode != 0:
-            print("could not read the pull request:", r.stderr.strip())
+            print(
+                "COULD NOT CHECK: cannot read the pull request:", r.stderr.strip()[:200]
+            )
             sys.exit(2)
         pr = json.loads(r.stdout)
-        if pr["state"] != "MERGED" or not pr.get("mergeCommit"):
+        if pr["state"] != "MERGED":
             print(f"NOT MERGED: PR {a.pr} is {pr['state']}")
             sys.exit(1)
+        if not pr.get("mergeCommit"):
+            print(
+                f"MERGED: PR {a.pr} at {pr.get('mergedAt')} (rebase merge, no merge commit; GitHub state is the proof)"
+            )
+            sys.exit(0)
         sha = pr["mergeCommit"]["oid"]
     if git(a.repo, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
         print(f"NOT MERGED: {sha} is not a commit in this repo")

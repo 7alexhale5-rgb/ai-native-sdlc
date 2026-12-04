@@ -1,5 +1,8 @@
 # STATE: one append-only log for this room
 
+Copy this file to `STATE.md` in your room.
+
+
 Every line: `- MM/DD HH:MM TZ <lane>: <WORD> <what happened, with proof>`.
 Get the stamp from the clock (`date "+%m/%d %H:%M %Z"`), never from memory.
 

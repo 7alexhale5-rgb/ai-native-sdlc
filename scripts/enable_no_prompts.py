@@ -5,8 +5,8 @@
     python3 scripts/enable_no_prompts.py --project ~/code/my-app --apply
 
 Steps, in order. It stops at the first failure and changes nothing:
-1. Runs the floor tests (tests/test_floor.py). Any failure: refuse.
-2. Checks every floor hook file is present in <project>/.claude/hooks/.
+1. Checks every floor hook file is present in <project>/.claude/hooks/.
+2. Runs the floor tests against those project copies (the hooks Claude will run). Any failure: refuse.
 3. Backs up <project>/.claude/settings.json to settings.json.bak-<time>.
 4. Adds any missing floor hook entries, then sets permissions.defaultMode to bypassPermissions.
 
@@ -53,30 +53,16 @@ def main():
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
     project = os.path.abspath(os.path.expanduser(a.project))
-    t = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "unittest",
-            "discover",
-            "-s",
-            os.path.join(ROOT, "tests"),
-            "-p",
-            "test_floor.py",
-        ],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-    )
-    if t.returncode != 0:
-        sys.exit("refused: floor tests failed\n" + t.stderr[-1500:])
-    print("floor tests: pass")
     hook_dir = os.path.join(project, ".claude", "hooks")
     missing = [h for h in FLOOR if not os.path.exists(os.path.join(hook_dir, h))]
     if missing:
-        sys.exit(
-            f"refused: floor hooks missing from {hook_dir}: {', '.join(missing)}. Run install.sh first."
-        )
+        sys.exit(f"refused: floor hooks missing from {hook_dir}: {', '.join(missing)}. Run install.sh first.")
+    # Test the hooks Claude will actually run (the project's copies), not the templates.
+    t = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-p", "test_floor.py"],
+                       capture_output=True, text=True, cwd=ROOT, env={**os.environ, "FLOOR_HOOKS_DIR": hook_dir})
+    if t.returncode != 0:
+        sys.exit("refused: the floor tests failed against " + hook_dir + "\n" + t.stderr[-1500:])
+    print("floor tests: pass, against", hook_dir)
     print("floor hooks: present")
     path = os.path.join(project, ".claude", "settings.json")
     current = json.load(open(path)) if os.path.exists(path) else {}

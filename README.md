@@ -1,25 +1,25 @@
-# From 377 to 9,500 commits a month with Claude Code
+# From 589 to 11,480 commits a month with Claude Code
 
-One developer's commits per month in 2026, every repo, every branch, each commit counted once:
+One developer's commits per month in 2026, every repo, every branch, each commit counted once, merge
+commits left out:
 
 ```
-Feb      377  #
-Mar      444  ##
-Apr      794  ###
-May      859  ####
-Jun      903  ####
-Jul    1,510  ######
-Aug    2,594  ###########
-Sep    3,935  ################
-Oct    9,533  ########################################
-Nov    9,490  ########################################
+Feb      589  ##
+Mar      451  ##
+Apr      961  ###
+May    1,270  ####
+Jun      973  ###
+Jul    2,494  #########
+Aug    3,241  ###########
+Sep    5,965  #####################
+Oct   11,480  ########################################
+Nov   10,305  ####################################
 ```
 
 Counted with `measure/commit_curve.py` over 510 local repo stores and every GitHub repo the account can
-reach (151, with all 6,796 pull request branches), authored by the developer's own addresses. Every one
-carries an AI co-author line. It is a floor: commits amended, squashed or made in deleted repos are gone,
-and session logs show at least 130 of those. An earlier snapshot, taken before branch clean-up, puts
-October at 11,405.
+reach (151, with all 6,796 pull request branches), authored by the developer's own addresses or by Claude.
+Most carry an AI co-author line (83% in November). It is a floor: commits amended, squashed away or made
+in deleted repos are gone, and session logs show some of those.
 
 Commits are a rough signal. Small commits are part of the method. What matters is that the work shipped,
 and the pieces below are how it shipped safely.
@@ -52,7 +52,7 @@ All twelve, with the dated evidence and how each goes wrong: [docs/](docs/README
 | 0 to 10  | Run the measure script on your repos.                                                                   | Your own curve.                                                                       |
 | 10 to 25 | `./install.sh ~/code/sandbox --apply`, then fix the bug in [demo/](demo/README.md) with the proof loop. | Define fixed, reproduce, fix, replay.                                                 |
 | 25 to 40 | `python3 scripts/enable_no_prompts.py --project ~/code/sandbox --apply`                                 | The floor tests run first; then ask Claude for a force-push and watch it get blocked. |
-| 40 to 60 | Copy [templates/cos-room/](templates/cos-room/STATE.md), start one chief and two lanes.                 | Lanes post to STATE; `check_merge.py` decides what "merged" means.                    |
+| 40 to 60 | Copy [templates/cos-room/](templates/cos-room/STATE.template.md), start one chief and two lanes.                 | Lanes post to STATE; `check_merge.py` decides what "merged" means.                    |
 
 ## What is in here
 
