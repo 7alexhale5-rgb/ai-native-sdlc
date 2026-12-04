@@ -6,7 +6,7 @@ Route work by what it needs: a small model for mechanical work, a mid model for 
 
 ## Evidence from one developer's history
 
-Commits naming the mid-size model rose from 18 one month to 1,832 the next, when mechanical work moved off the largest model.
+Commits naming the mid-size model rose from 19 one month to 1,855 the next, when mechanical work moved off the largest model.
 
 ## Start here
 

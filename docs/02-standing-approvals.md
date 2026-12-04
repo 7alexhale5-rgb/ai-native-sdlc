@@ -6,7 +6,7 @@ Write down everything you would always say yes to (merge when green, deploy the 
 
 ## Evidence from one developer's history
 
-The approvals file was built from 251 of the author's own grant lines, written over eleven weeks. Merge commits went from 29 one month to 439 the next, the month it took effect.
+The approvals file was built from 251 of the author's own grant lines, written over eleven weeks. Merge commits went from 32 one month to 442 the next, the month it took effect.
 
 ## Start here
 

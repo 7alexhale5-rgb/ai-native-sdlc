@@ -6,7 +6,7 @@ Put your Claude configuration (instructions, hooks, skills, references) under gi
 
 ## Evidence from one developer's history
 
-Over 1,100 commits went into the author's config repo in five months. The week it went under git, commits rose from 249 to 553, but git started on the last day of that week, so treat this one as weak.
+Over 1,100 commits went into the author's config repo in five months. The week it went under git, commits rose from 298 to 578, but git started on the last day of that week, so treat this one as weak.
 
 ## Start here
 
