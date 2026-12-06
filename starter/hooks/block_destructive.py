@@ -116,12 +116,25 @@ GIT_RULES = [
             or (
                 a[:1] == ["restore"]
                 and ("--staged" not in a and "-S" not in a or "--worktree" in a or "-W" in a)
-                and any(not x.startswith("-") for x in a[1:])
+                and any(
+                    not x.startswith("-") or x.startswith("--pathspec-from-file")
+                    for x in a[1:]
+                )
             )
             or (a[:1] == ["stash"] and len(a) > 1 and a[1] in ("clear", "drop"))
         ),
     ),
 ]
+GIT_VALUE_OPTIONS = {
+    "-C",
+    "-c",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+    "--super-prefix",
+    "--list-cmds",
+}
 SAFE_ROOTS = ("/tmp", "/private/tmp", "/var/folders")
 SAFE_NAMES = {
     "node_modules",
@@ -174,8 +187,8 @@ def check(cmd, cwd):
         name = os.path.basename(w[0])
         if name == "git":
             args = w[1:]
-            while args and args[0].startswith("-"):  # git -C dir, git -c k=v
-                args = args[2:] if args[0] in ("-C", "-c") else args[1:]
+            while args and args[0].startswith("-"):  # git -C dir, git --git-dir x, ...
+                args = args[2:] if args[0] in GIT_VALUE_OPTIONS else args[1:]
             for rule, test in GIT_RULES:
                 if test(args):
                     return f"{rule} destroys work or data."

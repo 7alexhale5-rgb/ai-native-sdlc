@@ -82,6 +82,12 @@ class BlockDestructive(unittest.TestCase):
         "git checkout -- app.py",
         "git restore app.py",
         "git restore --staged --worktree app.py",
+        "git --git-dir .git push --force origin main",
+        "git --work-tree . --git-dir=.git push -f",
+        "git --namespace x push --force-with-lease",
+        "git -c core.x=1 -C repo push --force",
+        "git restore --pathspec-from-file=paths.txt",
+        "git restore --pathspec-from-file paths.txt",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -92,6 +98,8 @@ class BlockDestructive(unittest.TestCase):
         "git checkout main",
         "git switch main",
         "git switch -c feature",
+        "git --git-dir .git push origin feature",
+        "git restore --staged --pathspec-from-file=paths.txt",
         "git branch -d merged-feature",
         "rm -rf node_modules",
         "rm -rf /tmp/build-cache",
@@ -157,6 +165,9 @@ class SecretWrite(unittest.TestCase):
     def test_allows_placeholders_and_code(self):
         for text in (
             "API_KEY = os.environ['API_KEY']",
+            "OPENAI_API_KEY=" + "sk-" + "proj-" + "x" * 40,
+            "GITHUB_TOKEN=" + "github" + "_pat_" + "x" * 82,
+            "STRIPE_KEY=" + "sk" + "_live_" + "x" * 24,
             "TOKEN = '" + "gh" + "p_" + "x" * 36 + "'",
             "sk-ant-your-key-here-xxxxxxxxxxxxxxxx",
             "DATABASE_URL=postgres://user:<password>@localhost/app",

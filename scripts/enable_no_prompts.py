@@ -67,9 +67,24 @@ def write(path, data):
         f.write("\n")
 
 
+LOCAL_REL = ".claude/settings.local.json"
+
+
+def refuse_if_tracked(project):
+    """Git keeps tracking a committed file even when it is ignored, so a tracked one must be untracked first."""
+    tracked = subprocess.run(
+        ["git", "-C", project, "ls-files", "--error-unmatch", "--", LOCAL_REL], capture_output=True
+    )
+    if tracked.returncode == 0:
+        sys.exit(
+            f"refused: {LOCAL_REL} is tracked by git, so teammates would inherit no-prompt mode. "
+            f"Untrack it first: git rm --cached {LOCAL_REL}"
+        )
+
+
 def keep_out_of_git(project):
     """Make sure git will never pick up settings.local.json, so no teammate inherits no-prompt mode."""
-    rel = ".claude/settings.local.json"
+    rel = LOCAL_REL
     inside = subprocess.run(["git", "-C", project, "rev-parse", "--git-dir"], capture_output=True, text=True)
     if inside.returncode != 0:
         return
@@ -82,6 +97,8 @@ def keep_out_of_git(project):
     os.makedirs(os.path.dirname(exclude), exist_ok=True)
     with open(exclude, "a") as f:
         f.write("\n" + rel + "\n")
+    if subprocess.run(["git", "-C", project, "check-ignore", "-q", rel]).returncode != 0:
+        sys.exit(f"refused: could not make git ignore {rel}. Add it to .gitignore by hand first.")
     print("kept out of git:", rel, "added to", exclude)
 
 
@@ -97,6 +114,7 @@ def main():
     ):
         sys.exit(f"refused: {project} is your home folder or global config. Point --project at one project.")
     hook_dir = os.path.join(project, ".claude", "hooks")
+    refuse_if_tracked(project)
     missing = [h for h in FLOOR if not os.path.exists(os.path.join(hook_dir, h))]
     if missing:
         sys.exit(f"refused: floor hooks missing from {hook_dir}: {', '.join(missing)}. Run install.sh first.")
@@ -123,8 +141,8 @@ def main():
             shutil.copy2(path, backup)
             print("backup:", backup)
         write(path, shared)
-    write(local_path, local)
     keep_out_of_git(project)
+    write(local_path, local)
     print("no-prompt mode: on for", project)
 
 
