@@ -9,7 +9,10 @@ Steps, in order. It stops at the first failure and changes nothing:
 2. Runs the floor tests against those project copies (the hooks Claude will run). Any failure: refuse.
 3. Backs up <project>/.claude/settings.json, then adds any missing floor hook entries to it (shared).
 4. Sets permissions.defaultMode to bypassPermissions in <project>/.claude/settings.local.json, your
-   personal file that git ignores by default, so teammates keep their prompts until they choose.
+   personal file. If git would track it, the script adds it to .git/info/exclude (local to your clone),
+   so teammates keep their prompts until they choose.
+
+It refuses your home folder and ~/.claude: this is for one project, never your global config.
 
 To undo: delete the defaultMode line from settings.local.json, or set it to "default".
 """
@@ -64,12 +67,35 @@ def write(path, data):
         f.write("\n")
 
 
+def keep_out_of_git(project):
+    """Make sure git will never pick up settings.local.json, so no teammate inherits no-prompt mode."""
+    rel = ".claude/settings.local.json"
+    inside = subprocess.run(["git", "-C", project, "rev-parse", "--git-dir"], capture_output=True, text=True)
+    if inside.returncode != 0:
+        return
+    if subprocess.run(["git", "-C", project, "check-ignore", "-q", rel]).returncode == 0:
+        return
+    git_dir = inside.stdout.strip()
+    if not os.path.isabs(git_dir):
+        git_dir = os.path.join(project, git_dir)
+    exclude = os.path.join(git_dir, "info", "exclude")
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    with open(exclude, "a") as f:
+        f.write("\n" + rel + "\n")
+    print("kept out of git:", rel, "added to", exclude)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
-    project = os.path.abspath(os.path.expanduser(a.project))
+    project = os.path.realpath(os.path.expanduser(a.project))
+    home = os.path.realpath(os.path.expanduser("~"))
+    if project == home or project == os.path.join(home, ".claude") or project.startswith(
+        os.path.join(home, ".claude") + os.sep
+    ):
+        sys.exit(f"refused: {project} is your home folder or global config. Point --project at one project.")
     hook_dir = os.path.join(project, ".claude", "hooks")
     missing = [h for h in FLOOR if not os.path.exists(os.path.join(hook_dir, h))]
     if missing:
@@ -98,6 +124,7 @@ def main():
             print("backup:", backup)
         write(path, shared)
     write(local_path, local)
+    keep_out_of_git(project)
     print("no-prompt mode: on for", project)
 
 

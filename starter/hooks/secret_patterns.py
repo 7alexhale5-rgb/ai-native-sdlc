@@ -34,7 +34,7 @@ TOKEN_SHAPES = [
     ),
 ]
 DUMMY = re.compile(
-    r"^(x{4,}|\*{4,}|<[^>]+>|\$\{?[A-Z_]+\}?|(your|example|placeholder|changeme|redacted)[-_a-z]*|.*(x{6,}|your[-_]?(key|token|password|secret)[-_]?here).*)$",
+    r"^(x{4,}|\*{4,}|<[^>]+>|\$\{?[A-Z_]+\}?|(your|example|placeholder|changeme|redacted)[-_a-z]*|[a-z]{0,8}[-_]?(ant[-_])?x{6,}|.*your[-_]?(key|token|password|secret)[-_]?here.*)$",
     re.I,
 )
 

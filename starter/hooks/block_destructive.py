@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse on Bash: commands that destroy work or data need a person.
 
-Blocks force-push and remote branch deletes, hard reset, git clean, forced branch deletes, discarding
-uncommitted work, recursive deletes outside temp or build folders, `find -delete`, and SQL that drops,
+Blocks every forced push (including --force-with-lease) and remote branch deletes, hard reset, git
+clean, forced branch deletes, discarding uncommitted work (checkout --, checkout -f, switch -f, restore), recursive deletes outside temp or build folders, `find -delete`, and SQL that drops,
 empties or deletes every row. Every piece of the command is checked: lines, `;`, `&&`, `||`, pipes,
 subshells, `$( )` and backticks. Destroying data is one of the four stops: a person names it first.
 """
@@ -58,7 +58,8 @@ GIT_RULES = [
         lambda a: (
             a[:1] == ["push"]
             and any(
-                x in ("-f", "--force", "--mirror", "--prune", "--delete", "-d")
+                x in ("-f", "--mirror", "--prune", "--delete", "-d")
+                or x.startswith("--force")
                 or (x.startswith("-") and not x.startswith("--") and "f" in x)
                 or (x.startswith("+") and len(x) > 1)
                 or (x.startswith(":") and len(x) > 1)
@@ -103,15 +104,19 @@ GIT_RULES = [
     (
         "discard uncommitted work",
         lambda a: (
-            (
-                a[:1] == ["checkout"]
-                and "--" in a
-                and any(x in (".", ":/") for x in a[a.index("--") + 1 :])
+            (a[:1] == ["checkout"] and "--" in a and len(a) > a.index("--") + 1)
+            or (
+                a[:1] in (["checkout"], ["switch"])
+                and any(
+                    x in ("--force", "--discard-changes")
+                    or (x.startswith("-") and not x.startswith("--") and "f" in x)
+                    for x in a[1:]
+                )
             )
             or (
                 a[:1] == ["restore"]
-                and "--staged" not in a
-                and any(x in (".", ":/") for x in a)
+                and ("--staged" not in a and "-S" not in a or "--worktree" in a or "-W" in a)
+                and any(not x.startswith("-") for x in a[1:])
             )
             or (a[:1] == ["stash"] and len(a) > 1 and a[1] in ("clear", "drop"))
         ),

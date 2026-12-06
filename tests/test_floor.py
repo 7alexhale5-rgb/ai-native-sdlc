@@ -72,14 +72,26 @@ class BlockDestructive(unittest.TestCase):
         "git stash clear",
         "find . -name '*.log' -delete",
         "find . -type f -exec rm {} +",
+        "git push --force-with-lease origin main",
+        "git push --force-with-lease --force-if-includes origin feature",
+        "git push --force-if-includes origin main",
+        "git checkout -f other-branch",
+        "git checkout --force main",
+        "git switch -f main",
+        "git switch --discard-changes main",
+        "git checkout -- app.py",
+        "git restore app.py",
+        "git restore --staged --worktree app.py",
     ]
     MUST_ALLOW = [
         "git push origin feature",
-        "git push --force-with-lease origin feature",
-        "git push --force-with-lease --force-if-includes origin feature",
         "git reset --soft HEAD~1",
         "git clean -nfd",
         "git restore --staged file.py",
+        "git checkout -b feature",
+        "git checkout main",
+        "git switch main",
+        "git switch -c feature",
         "git branch -d merged-feature",
         "rm -rf node_modules",
         "rm -rf /tmp/build-cache",
@@ -137,9 +149,15 @@ class SecretWrite(unittest.TestCase):
         }
         self.assertEqual(run("secret_write_guard.py", payload)[0], 2)
 
+    def test_a_run_of_x_inside_a_real_token_does_not_hide_it(self):
+        token = "gh" + "p_" + "Ab" + "x" * 6 + "Q9z8" * 7  # 36 characters, as a real one has
+        payload = {"tool_name": "Write", "tool_input": {"content": "TOKEN = '" + token + "'"}}
+        self.assertEqual(run("secret_write_guard.py", payload)[0], 2)
+
     def test_allows_placeholders_and_code(self):
         for text in (
             "API_KEY = os.environ['API_KEY']",
+            "TOKEN = '" + "gh" + "p_" + "x" * 36 + "'",
             "sk-ant-your-key-here-xxxxxxxxxxxxxxxx",
             "DATABASE_URL=postgres://user:<password>@localhost/app",
             "DATABASE_URL=postgres://postgres:postgres@localhost:5432/app",
@@ -353,6 +371,11 @@ class FloorGuard(unittest.TestCase):
             ),
             ("Bash", {"command": "mv .claude/hooks .claude/hooks.off"}),
             ("Bash", {"command": "echo '{}' > .claude/settings.json"}),
+            ("Bash", {"command": "cat /dev/null > .claude/settings.json"}),
+            ("Bash", {"command": "head -c0 .claude/hooks/_lib.py >| .claude/hooks/_lib.py"}),
+            ("Bash", {"command": "cat .claude/settings.json | tee .claude/settings.local.json"}),
+            ("Bash", {"command": "git diff --output=.claude/settings.json"}),
+            ("Bash", {"command": "cat $(echo .claude/settings.json)"}),
         ):
             with self.subTest(tool=tool, inp=str(inp)[:50]):
                 self.assertEqual(self.call(tool, inp), 2)
@@ -361,6 +384,8 @@ class FloorGuard(unittest.TestCase):
         for tool, inp in (
             ("Bash", {"command": "cat .claude/hooks/_lib.py"}),
             ("Bash", {"command": "git diff .claude/settings.json"}),
+            ("Bash", {"command": "cat .claude/hooks/_lib.py | grep exit"}),
+            ("Bash", {"command": "grep -n exit .claude/hooks/_lib.py 2>/dev/null"}),
             ("Write", {"file_path": "/p/src/app.py", "content": "x = 1"}),
             (
                 "Write",
