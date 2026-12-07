@@ -88,6 +88,9 @@ class BlockDestructive(unittest.TestCase):
         "git -c core.x=1 -C repo push --force",
         "git restore --pathspec-from-file=paths.txt",
         "git restore --pathspec-from-file paths.txt",
+        "git --git-di .git push --force origin main",
+        "git --work .  push -f",
+        "git --exec-path /x --git-dir .git reset --hard",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -99,6 +102,8 @@ class BlockDestructive(unittest.TestCase):
         "git switch main",
         "git switch -c feature",
         "git --git-dir .git push origin feature",
+        "git commit -m 'push --force later'",
+        "git log --oneline -5",
         "git restore --staged --pathspec-from-file=paths.txt",
         "git branch -d merged-feature",
         "rm -rf node_modules",

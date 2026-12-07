@@ -125,16 +125,7 @@ GIT_RULES = [
         ),
     ),
 ]
-GIT_VALUE_OPTIONS = {
-    "-C",
-    "-c",
-    "--git-dir",
-    "--work-tree",
-    "--namespace",
-    "--config-env",
-    "--super-prefix",
-    "--list-cmds",
-}
+GIT_SUBCOMMANDS = {"push", "reset", "clean", "branch", "checkout", "switch", "restore", "stash"}
 SAFE_ROOTS = ("/tmp", "/private/tmp", "/var/folders")
 SAFE_NAMES = {
     "node_modules",
@@ -186,12 +177,22 @@ def check(cmd, cwd):
             continue
         name = os.path.basename(w[0])
         if name == "git":
+            # Global options can take a value and can be abbreviated (git --git-di x push), so do not
+            # try to parse them: test every place the subcommand could start, up to the first word
+            # that is not an option or an option's value.
             args = w[1:]
-            while args and args[0].startswith("-"):  # git -C dir, git --git-dir x, ...
-                args = args[2:] if args[0] in GIT_VALUE_OPTIONS else args[1:]
-            for rule, test in GIT_RULES:
-                if test(args):
-                    return f"{rule} destroys work or data."
+            starts = []
+            for i, x in enumerate(args):
+                if x in GIT_SUBCOMMANDS:
+                    starts.append(i)
+                    break
+                if not x.startswith("-") and not (i and args[i - 1].startswith("-")):
+                    starts.append(i)
+                    break
+            for i in starts:
+                for rule, test in GIT_RULES:
+                    if test(args[i:]):
+                        return f"{rule} destroys work or data."
         elif name == "rm" and recursive(w[1:]):
             targets = [a for a in w[1:] if not a.startswith("-")]
             if not targets or not all(safe_target(t, cwd) for t in targets):
