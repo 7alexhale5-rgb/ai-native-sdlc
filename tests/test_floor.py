@@ -91,6 +91,8 @@ class BlockDestructive(unittest.TestCase):
         "git --git-di .git push --force origin main",
         "git --work .  push -f",
         "git --exec-path /x --git-dir .git reset --hard",
+        "git --namespace reset branch -D feature",
+        "git --namespace push push --force",
     ]
     MUST_ALLOW = [
         "git push origin feature",
