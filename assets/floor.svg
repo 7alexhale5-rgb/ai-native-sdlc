@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-labelledby="t d">
+<title id="t">The safety floor</title>
+<desc id="d">A stream of agent commands. Safe ones pass. git push --force origin main and rm -rf ~ hit the hook and are blocked with exit 2. Make the dangerous things impossible. Then stop asking about everything else. Seven hooks guard it.</desc>
+<style>
+.serif{font-family:Georgia,"Times New Roman",Times,serif}
+.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ink{fill:#1A1714}.grey{fill:#5A534B}.spot{fill:#C8341A}
+.kick{font-size:13px;letter-spacing:2.6px;font-weight:700}
+.r{animation:in .5s ease-out both}
+.s{stroke-dasharray:1;animation:draw .45s cubic-bezier(.6,0,.3,1) both}
+.n{animation:stamp .4s cubic-bezier(.2,1.4,.4,1) both}
+.q{animation:in 1s ease-out 4.4s both}
+.h{animation:fade .5s ease-out both}
+@keyframes in{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes stamp{from{opacity:0;transform:scale(1.25)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+<rect x="1" y="1" width="1198" height="518" rx="18" fill="#F4EFE6" stroke="#D9D0C1" stroke-width="2"/>
+<text x="48" y="50" class="sans kick spot">02 / THE FLOOR</text>
+<text x="1152" y="50" text-anchor="end" class="sans kick grey">THE SAFETY FLOOR</text>
+<rect x="48" y="62" width="1104" height="3" fill="#1A1714"/>
+<rect x="48" y="69" width="1104" height="1" fill="#1A1714"/>
+<text x="48" y="106" class="serif grey" font-size="18" font-style="italic">A stream of agent commands arrives. Safe ones pass.</text>
+
+<g class="mono" font-size="22">
+<g class="r" style="animation-delay:.4s"><text x="48" y="154" class="grey">$</text><text x="76" y="154" class="ink">git status</text><text x="690" y="153" text-anchor="end" class="serif grey" font-size="15" font-style="italic">passed</text></g>
+<g class="r" style="animation-delay:1s"><text x="48" y="200" class="grey">$</text><text x="76" y="200" class="ink">npm test</text><text x="690" y="199" text-anchor="end" class="serif grey" font-size="15" font-style="italic">passed</text></g>
+<g class="r" style="animation-delay:1.6s"><text x="48" y="246" class="grey">$</text><text x="76" y="246" class="ink">git push --force origin main</text></g>
+<g class="r" style="animation-delay:2.6s"><text x="48" y="292" class="grey">$</text><text x="76" y="292" class="ink">git diff --stat</text><text x="690" y="291" text-anchor="end" class="serif grey" font-size="15" font-style="italic">passed</text></g>
+<g class="r" style="animation-delay:3.2s"><text x="48" y="338" class="grey">$</text><text x="76" y="338" class="ink">rm -rf ~</text></g>
+</g>
+<g stroke="#C8341A" stroke-width="2.5" stroke-linecap="square" fill="none">
+<path class="s" style="animation-delay:2s" pathLength="1" d="M68 234H458"/>
+<path class="s" style="animation-delay:3.6s" pathLength="1" d="M68 326H192"/>
+</g>
+<g class="sans spot" font-size="13" font-weight="700" letter-spacing="2" text-anchor="end">
+<g class="n" style="animation-delay:2.35s;transform-origin:640px 241px"><rect x="530" y="226" width="162" height="28" fill="none" stroke="#C8341A" stroke-width="2"/><text x="680" y="245">BLOCKED · EXIT 2</text></g>
+<g class="n" style="animation-delay:3.95s;transform-origin:640px 333px"><rect x="530" y="318" width="162" height="28" fill="none" stroke="#C8341A" stroke-width="2"/><text x="680" y="337">BLOCKED · EXIT 2</text></g>
+</g>
+
+<rect x="48" y="372" width="644" height="1" fill="#1A1714"/>
+<g class="q">
+<text class="serif ink" font-size="31" font-weight="700"><tspan x="48" y="420">Make the dangerous things <tspan class="spot">impossible.</tspan></tspan></text>
+<text class="serif ink" font-size="31" font-style="italic"><tspan x="48" y="460">Then stop asking about everything else.</tspan></text>
+</g>
+
+<rect x="724" y="92" width="1" height="384" fill="#1A1714"/>
+<text x="756" y="106" class="sans kick spot">SEVEN HOOKS GUARD IT</text>
+<g class="serif" font-size="21">
+<g class="h" style="animation-delay:.3s"><text x="756" y="152" class="spot" font-weight="700">1</text><text x="790" y="152" class="ink">Secret writes</text></g>
+<g class="h" style="animation-delay:.45s"><text x="756" y="196" class="spot" font-weight="700">2</text><text x="790" y="196" class="ink">Secrets in shell</text></g>
+<g class="h" style="animation-delay:.6s"><text x="756" y="240" class="spot" font-weight="700">3</text><text x="790" y="240" class="ink">Destructive commands</text></g>
+<g class="h" style="animation-delay:.75s"><text x="756" y="284" class="spot" font-weight="700">4</text><text x="790" y="284" class="ink">Process kills</text></g>
+<g class="h" style="animation-delay:.9s"><text x="756" y="328" class="spot" font-weight="700">5</text><text x="790" y="328" class="ink">External sends</text></g>
+<g class="h" style="animation-delay:1.05s"><text x="756" y="372" class="spot" font-weight="700">6</text><text x="790" y="372" class="ink">Proof before stop</text></g>
+<g class="h" style="animation-delay:1.2s"><text x="756" y="416" class="spot" font-weight="700">7</text><text x="790" y="416" class="ink">The floor itself</text></g>
+</g>
+<g fill="#1A1714" fill-opacity=".16"><rect x="756" y="166" width="396" height="1"/><rect x="756" y="210" width="396" height="1"/><rect x="756" y="254" width="396" height="1"/><rect x="756" y="298" width="396" height="1"/><rect x="756" y="342" width="396" height="1"/><rect x="756" y="386" width="396" height="1"/></g>
+<text x="756" y="462" class="serif grey" font-size="15" font-style="italic">Exit 2 from a hook stops the command.</text>
+<text x="1152" y="496" text-anchor="end" class="serif grey" font-size="14">2</text>
+</svg>

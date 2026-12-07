@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="t d">
+<title id="t">The proof loop</title>
+<desc id="d">Five steps in a cycle: Intake, Build, Verify, Ship, Close. Ship is only done when proof is read back: sha d0ad3f4, run 20261204-0758, tests 26 passed. The four stops, the only things that wait for a person: a message to a person, destroying data, their decisions, their password.</desc>
+<style>
+.serif{font-family:Georgia,"Times New Roman",Times,serif}
+.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ink{fill:#1A1714}.grey{fill:#5A534B}.spot{fill:#C8341A}
+.kick{font-size:13px;letter-spacing:2.6px;font-weight:700}
+.arc{stroke-dasharray:100;animation:arc 4.6s cubic-bezier(.45,0,.4,1) .3s both}
+.nd{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
+.tk{animation:land .55s cubic-bezier(.2,1.2,.4,1) both}
+.h{animation:fade .6s ease-out both}
+@keyframes arc{0%{stroke-dashoffset:100}55%{stroke-dashoffset:40}78%{stroke-dashoffset:40}100%{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@keyframes land{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+<rect x="1" y="1" width="1198" height="558" rx="18" fill="#F4EFE6" stroke="#D9D0C1" stroke-width="2"/>
+<text x="48" y="50" class="sans kick spot">03 / THE LOOP</text>
+<text x="1152" y="50" text-anchor="end" class="sans kick grey">PROOF BEFORE DONE</text>
+<rect x="48" y="62" width="1104" height="3" fill="#1A1714"/>
+<rect x="48" y="69" width="1104" height="1" fill="#1A1714"/>
+
+<circle cx="360" cy="310" r="170" fill="none" stroke="#1A1714" stroke-opacity=".22" stroke-width="2"/>
+<circle cx="360" cy="310" r="186" fill="none" stroke="#1A1714" stroke-opacity=".12" stroke-width="1" stroke-dasharray="2 6"/>
+<circle class="arc" cx="360" cy="310" r="170" pathLength="100" fill="none" stroke="#C8341A" stroke-width="4" transform="rotate(-90 360 310)"/>
+
+<g class="mono" font-size="13" font-weight="700" text-anchor="middle">
+<g class="nd" style="animation-delay:.3s;transform-origin:360px 140px"><circle cx="360" cy="140" r="19" fill="#1A1714"/><text x="360" y="145" fill="#F4EFE6">01</text></g>
+<g class="nd" style="animation-delay:1.15s;transform-origin:521.7px 257.5px"><circle cx="521.7" cy="257.5" r="19" fill="#1A1714"/><text x="521.7" y="262.5" fill="#F4EFE6">02</text></g>
+<g class="nd" style="animation-delay:2s;transform-origin:460px 447.5px"><circle cx="460" cy="447.5" r="19" fill="#1A1714"/><text x="460" y="452.5" fill="#F4EFE6">03</text></g>
+<g class="nd" style="animation-delay:2.85s;transform-origin:260px 447.5px"><circle cx="260" cy="447.5" r="19" fill="#1A1714"/><text x="260" y="452.5" fill="#F4EFE6">04</text></g>
+<g class="nd" style="animation-delay:4.75s;transform-origin:198.3px 257.5px"><circle cx="198.3" cy="257.5" r="19" fill="#C8341A"/><text x="198.3" y="262.5" fill="#F4EFE6">05</text></g>
+</g>
+<g class="serif ink" font-size="26" font-weight="700">
+<text x="360" y="110" text-anchor="middle">Intake</text>
+<text x="550" y="266">Build</text>
+<text x="488" y="488">Verify</text>
+<text x="232" y="488" text-anchor="end">Ship</text>
+<text x="170" y="266" text-anchor="end" class="spot">Close</text>
+</g>
+
+<text x="360" y="246" text-anchor="middle" class="sans grey" font-size="12" font-weight="700" letter-spacing="2.4">SHIP IS DONE ONLY WHEN</text>
+<text x="360" y="274" text-anchor="middle" class="serif ink" font-size="22" font-style="italic">proof is read back</text>
+<g class="mono ink" font-size="17" text-anchor="middle">
+<g class="tk" style="animation-delay:3.3s"><rect x="268" y="292" width="184" height="28" fill="none" stroke="#C8341A" stroke-width="1.5"/><text x="360" y="312">sha d0ad3f4</text></g>
+<g class="tk" style="animation-delay:3.7s"><rect x="258" y="328" width="204" height="28" fill="none" stroke="#C8341A" stroke-width="1.5"/><text x="360" y="348">run 20261204-0758</text></g>
+<g class="tk" style="animation-delay:4.1s"><rect x="268" y="364" width="184" height="28" fill="none" stroke="#C8341A" stroke-width="1.5"/><text x="360" y="384">tests 26 passed</text></g>
+</g>
+<text x="360" y="534" text-anchor="middle" class="serif grey" font-size="15" font-style="italic">Proof is a commit sha, a link, a run id, or a test result.</text>
+
+<rect x="684" y="92" width="1" height="436" fill="#1A1714"/>
+<text x="716" y="106" class="sans kick spot">THE FOUR STOPS</text>
+<text x="716" y="144" class="serif grey" font-size="21" font-style="italic">The only things that wait for a person.</text>
+<g class="serif">
+<g class="h" style="animation-delay:5.1s"><text x="716" y="232" class="spot" font-size="64" font-weight="700">1</text><text x="776" y="222" class="ink" font-size="27">A message to a person</text></g>
+<g class="h" style="animation-delay:5.4s"><text x="716" y="318" class="spot" font-size="64" font-weight="700">2</text><text x="776" y="308" class="ink" font-size="27">Destroying data</text></g>
+<g class="h" style="animation-delay:5.7s"><text x="716" y="404" class="spot" font-size="64" font-weight="700">3</text><text x="776" y="394" class="ink" font-size="27">Their decisions</text></g>
+<g class="h" style="animation-delay:6s"><text x="716" y="490" class="spot" font-size="64" font-weight="700">4</text><text x="776" y="480" class="ink" font-size="27">Their password</text></g>
+</g>
+<g fill="#1A1714" fill-opacity=".16"><rect x="716" y="252" width="436" height="1"/><rect x="716" y="338" width="436" height="1"/><rect x="716" y="424" width="436" height="1"/></g>
+<text x="1152" y="534" text-anchor="end" class="serif grey" font-size="14">3</text>
+</svg>

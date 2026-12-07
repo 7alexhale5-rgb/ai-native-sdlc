@@ -1,20 +1,11 @@
 # From 589 to 11,480 commits a month with Claude Code
 
-One developer's commits per month in 2026, every repo, every branch, each commit counted once, merge
-commits left out:
+<p align="center">
+  <img src="assets/hero.svg" width="100%" alt="Commits per month in 2026, merges left out: Feb 589, Mar 451, Apr 961, May 1,270, Jun 973, Jul 2,494, Aug 3,241, Sep 5,965, Oct 11,480, Nov 10,305. A starter kit and course for running Claude Code at high volume, safely.">
+</p>
 
-```
-Feb      589  ##
-Mar      451  ##
-Apr      961  ###
-May    1,270  ####
-Jun      973  ###
-Jul    2,494  #########
-Aug    3,241  ###########
-Sep    5,965  #####################
-Oct   11,480  ########################################
-Nov   10,305  ####################################
-```
+One developer's commits per month in 2026, every repo, every branch, each commit counted once, merge
+commits left out.
 
 Counted on the author's machine: over 500 local repos plus a history-only copy of every GitHub repo
 the account can reach (with every pull request branch fetched), authored by the developer's own
@@ -35,11 +26,20 @@ Add `--email` once for each address you commit as. Nothing leaves your machine.
 
 ## The four pieces that moved it most
 
+<p align="center">
+  <img src="assets/floor.svg" width="100%" alt="The safety floor: safe commands pass; git push --force origin main and a recursive delete of the home folder are blocked with exit 2. Make the dangerous things impossible. Then stop asking about everything else. Seven hooks guard it.">
+</p>
+
 1. **A safety floor of hooks, then no permission prompts.** Make the dangerous things impossible, then
    stop asking about everything else. ([docs/01](docs/01-safety-floor.md))
 2. **Standing approvals and four stops.** Write down what you always say yes to. Only four things wait for
    a person: messages to people, destroying data, their decisions, their password.
    ([docs/02](docs/02-standing-approvals.md))
+
+<p align="center">
+  <img src="assets/loop.svg" width="100%" alt="The proof loop: Intake, Build, Verify, Ship, Close. Ship is only done when proof is read back: a commit sha, a run id or a test result. The four stops, the only things that wait for a person: a message to a person, destroying data, their decisions, their password.">
+</p>
+
 3. **Proof for every "done".** A sha, a link, a run id or a test result, read back.
    ([docs/03](docs/03-proof-loop.md))
 4. **Many sessions at once, one worktree each.** ([docs/04](docs/04-parallel-sessions.md))

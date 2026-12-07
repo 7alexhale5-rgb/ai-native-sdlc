@@ -14,6 +14,7 @@ shell with no dependencies.
 | Change a helper script | [scripts/](scripts/)             | its header comment                         |
 | Change the course      | [course/](course/README.md)      | [docs/](docs/README.md)                    |
 | Change the demo        | [demo/](demo/README.md)          | [demo/SOLUTION.md](demo/SOLUTION.md)       |
+| Change a README panel  | [assets/](assets/hero.svg)       | the alt text beside it in [README.md](README.md) |
 | Licence terms          | [LICENSE](LICENSE)               | [LICENSE-docs](LICENSE-docs)               |
 
 ## Rules
