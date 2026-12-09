@@ -2,12 +2,17 @@
 """PreToolUse on Bash: commands that destroy work or data need a person.
 
 Blocks every forced push (including --force-with-lease) and remote branch deletes, hard reset, git
-clean, forced branch deletes, renames, copies and resets, discarding uncommitted work (checkout --,
-checkout ., checkout -f, switch -f, restore), recursive deletes outside temp or build folders,
-`find -delete`, and SQL that drops, empties or deletes every row. Every piece of the command is
-checked: lines, `;`, `&&`, `&`, `||`, pipes, subshells, `$( )`, backticks, wrappers such as sudo,
-timeout and nice, and the command inside `bash -c`, `sh -c` and `eval`. Destroying data is one of
-the four stops: a person names it first.
+clean, forced branch deletes, renames, copies and resets, forced git rm and worktree remove, reflog
+expiry and pruning, discarding uncommitted work (checkout --, checkout ., checkout -f or -B, switch
+-f or -C, restore), recursive deletes outside temp or build folders, `find -delete` and `-exec rm`,
+SQL that drops, empties or deletes every row, and database resets (dropdb, prisma, supabase, redis,
+mongo). Every piece of the command is checked: lines, `;`, `&&`, `&`, `||`, pipes, subshells,
+`$( )`, backticks, heredoc lines, wrappers such as sudo, timeout and nice, and the command inside
+`bash -c`, `sh -c` and `eval`. Git's shortened long options count (--har is --hard).
+
+It reads the command text only. It cannot see inside a script, an interpreter (python -c), text
+piped into a shell, ssh, or a variable, so it is a floor against accidents, not a sandbox.
+Destroying data is one of the four stops: a person names it first.
 """
 
 import os
@@ -18,9 +23,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _lib import allow, block, read_input  # noqa: E402
 
-SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "su"}
 DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
 GIT_EXITS = {"--version", "--help", "-v", "-h"}
+TAKES_ARG = {"flock", "chroot"}
+REDIRECT = re.compile(r"^\d*(&>>?|>>?|<<?|<>|>&|<&|>\|)")
+REDIR_OP = re.compile(r"^\d*(&>>?|>>?|<<?|<>|>&|<&|>\|)$")
+HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([\w.-]+))")
+NAIVE = re.compile(r"\n|;|&|\||\$\(|`|\(|\)|\{|\}")
 LEADERS = {
     "if",
     "then",
@@ -43,31 +53,51 @@ LEADERS = {
     "doas",
     "ionice",
     "stdbuf",
+    "gtimeout",
+    "caffeinate",
+    "arch",
+    "setsid",
+    "flock",
+    "chroot",
+    "npx",
+    "bunx",
+    "watch",
 }
 SQL_CLIENT = re.compile(
-    r"\b(psql|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql|supabase\s+db)\b"
+    r"\b(psql|pgcli|usql|sqlcmd|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql"
+    r"|supabase\s+db|wrangler\s+d1|turso\s+db)\b"
 )
 SQL_RULES = [
     (
         "drop or truncate",
         re.compile(
-            r"\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+(TABLE\s+)?\w)", re.I
+            r"\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+(TABLE\s+)?[\w\"`\\]"
+            r"|ALTER\s+TABLE\s+\S+\s+DROP\b)",
+            re.I,
         ),
     ),
-    (
-        "delete every row",
-        re.compile(
-            r"\bDELETE\s+FROM\s+[\w.\"]+\s*(;|$|\"|'|WHERE\s+(1\s*=\s*1|true)\b)", re.I
-        ),
-    ),
+    ("delete every row", lambda sql: delete_all(sql)),
 ]
+
+
+def delete_all(sql):
+    """A DELETE with no WHERE, or a WHERE that is always true, empties the table."""
+    for m in re.finditer(r"\bDELETE\s+FROM\s+", sql, re.I):
+        stmt = sql[m.end() :].split(";", 1)[0]
+        where = re.search(r"\bWHERE\b(.*)", stmt, re.I | re.S)
+        if not where or re.match(r"\s*(1\s*=\s*1|true)\s*($|[\"'])", where.group(1), re.I):
+            return True
+    return False
+
+
 GIT_RULES = [
     (
         "force-push",
         lambda a: (
             a[:1] == ["push"]
             and any(
-                x in ("-f", "--mirror", "--prune", "--delete", "-d")
+                x in ("-f", "-d")
+                or opt(x, "--mirror", "--prune", "--delete", "--force")
                 or x.startswith("--force")
                 or (x.startswith("-") and not x.startswith("--") and "f" in x)
                 or (x.startswith("+") and len(x) > 1)
@@ -76,18 +106,18 @@ GIT_RULES = [
             )
         ),
     ),
-    ("hard reset", lambda a: a[:1] == ["reset"] and "--hard" in a),
+    ("hard reset", lambda a: a[:1] == ["reset"] and any(opt(x, "--hard") for x in a)),
     (
         "git clean",
         lambda a: (
             a[:1] == ["clean"]
             and not any(
-                x in ("-n", "--dry-run")
+                opt(x, "-n", "--dry-run")
                 or (x.startswith("-") and not x.startswith("--") and "n" in x)
                 for x in a
             )
             and any(
-                x == "--force"
+                opt(x, "--force")
                 or (x.startswith("-") and not x.startswith("--") and "f" in x)
                 for x in a
             )
@@ -98,11 +128,30 @@ GIT_RULES = [
         lambda a: (
             a[:1] == ["branch"]
             and any(
-                x == "--force"
+                opt(x, "--force")
                 or (x.startswith("-") and not x.startswith("--") and any(c in x for c in "fDMC"))
                 for x in a[1:]
             )
         ),
+    ),
+    (
+        "forced git rm",
+        lambda a: (
+            a[:1] == ["rm"]
+            and any(
+                opt(x, "--force") or (x.startswith("-") and not x.startswith("--") and "f" in x)
+                for x in a[1:]
+            )
+        ),
+    ),
+    (
+        "forced worktree remove",
+        lambda a: a[:2] == ["worktree", "remove"] and any(opt(x, "-f", "--force") for x in a[2:]),
+    ),
+    (
+        "reflog expiry or prune",
+        lambda a: (a[:1] == ["reflog"] and a[1:2] in (["expire"], ["delete"]))
+        or (a[:1] == ["gc"] and any(opt(x, "--prune") for x in a[1:])),
     ),
     (
         "discard uncommitted work",
@@ -115,8 +164,8 @@ GIT_RULES = [
             or (
                 a[:1] in (["checkout"], ["switch"])
                 and any(
-                    x in ("--force", "--discard-changes")
-                    or (x.startswith("-") and not x.startswith("--") and "f" in x)
+                    opt(x, "--force", "--discard-changes", "--force-create")
+                    or (x.startswith("-") and not x.startswith("--") and any(c in x for c in "fBC"))
                     for x in a[1:]
                 )
             )
@@ -145,20 +194,38 @@ SAFE_NAMES = {
 
 
 def segments(cmd):
-    """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes or after a backslash.
-    `$( )` and backticks run even inside double quotes, so they always start a new piece. Each level
-    counts open `case` words, because a case pattern ends in a `)` that closes nothing."""
-    out, cur, quote, stack, cases, i = [], [], None, [], 0, 0
+    """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes, comments or after a
+    backslash. `$( )` and backticks run even inside double quotes, so they always start a new piece.
+    Each level counts open `case` words, because a case pattern ends in a `)` that closes nothing.
+    Heredoc bodies are split line by line with no quote rules, so an apostrophe there hides nothing."""
+    out, cur, quote, stack, cases, pending, i = [], [], None, [], 0, [], 0
     while i < len(cmd):
         c = cmd[i]
         cut = True
+        doc = quote is None and cmd[i - 1 : i] != "<" and not cmd.startswith("<<<", i)
+        doc = doc and HEREDOC.match(cmd, i)
         if c == "\\" and quote != "'":
-            cur.append(cmd[i : i + 2])
+            if cmd[i + 1 : i + 2] != "\n":
+                cur.append(cmd[i : i + 2])
             i += 2
             continue
-        if quote == "'":
+        if quote in ("'", "$"):
             quote = None if c == "'" else quote
             cut = False
+        elif quote is None and cmd.startswith("$'", i):
+            quote = "$"
+            cur.append("$'")
+            i += 2
+            continue
+        elif quote is None and c == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|()"):
+            j = cmd.find("\n", i)
+            i = len(cmd) if j < 0 else j
+            continue
+        elif doc:
+            pending.append((doc.group(1) == "-", next(g for g in doc.groups()[1:] if g is not None)))
+            cur.append(doc.group(0))
+            i = doc.end()
+            continue
         elif cmd.startswith("$(", i):
             stack.append((quote, ")", cases))
             quote, cases, i = None, 0, i + 1
@@ -174,6 +241,13 @@ def segments(cmd):
             pass
         elif c == ")" and quote is None and stack and stack[-1][1] == ")":
             quote, _, cases = stack.pop()
+        elif quote is None and c in "{}" and not (
+            (i == 0 or cmd[i - 1] in " \t\n;&|()") and cmd[i + 1 : i + 2] in ("", " ", "\t", "\n", ";")
+        ):
+            cut = False
+            cur.append(c)
+            i += 1
+            continue
         elif quote is None and c in "\n;&|(){}":
             pass
         else:
@@ -186,14 +260,31 @@ def segments(cmd):
                 if word:
                     cases = max(0, cases + (1 if word.group(1) == "case" else -1))
             cut = False
-        if cut:
-            out.append("".join(cur))
-            cur = []
-        else:
+        if not cut:
             cur.append(c)
+            i += 1
+            continue
+        out.append("".join(cur))
+        cur = []
+        if c == "\n" and pending:
+            for dash, end in pending:
+                while i < len(cmd):
+                    j = cmd.find("\n", i + 1)
+                    j = len(cmd) if j < 0 else j
+                    line, i = cmd[i + 1 : j], j
+                    if (line.lstrip("\t") if dash else line) == end:
+                        break
+                    out.extend(NAIVE.split(line))
+            pending = []
         i += 1
     out.append("".join(cur))
     return out
+
+
+def opt(x, *names):
+    """x is one of these options, or a long one cut short: git takes --har for --hard."""
+    x = x.split("=", 1)[0]
+    return any(x == n or (n.startswith("--") and len(x) > 3 and n.startswith(x)) for n in names)
 
 
 def shell_strings(w):
@@ -229,10 +320,15 @@ def starts(w, skip=lambda x: False, stop=()):
     them, and go past a word only while it could be the value of the option before it."""
     out = []
     for i, x in enumerate(w):
-        value = i > 0 and w[i - 1].startswith("-") and "=" not in w[i - 1]
+        prev = w[i - 1] if i else ""
+        value = bool(
+            prev.startswith("-") and "=" not in prev
+            or REDIR_OP.match(prev)
+            or os.path.basename(prev) in TAKES_ARG
+        )
         if x in stop and not value:
             break
-        if x.startswith("-") or skip(x):
+        if x.startswith("-") or REDIRECT.match(x) or skip(x):
             continue
         out.append(i)
         if not value:
@@ -243,7 +339,7 @@ def starts(w, skip=lambda x: False, stop=()):
 def safe_target(t, cwd):
     """True only when the normalized path stays inside a temp folder or is a build folder in the cwd."""
     expanded = os.path.expandvars(os.path.expanduser(t))
-    if "$" in expanded or "*" in expanded:
+    if any(ch in expanded for ch in "$*{"):
         return False
     path = os.path.normpath(os.path.join(cwd, expanded))
     if any(path.startswith(r + "/") for r in SAFE_ROOTS):
@@ -282,27 +378,47 @@ def check_words(w, cwd):
         targets = [a for a in w[1:] if not a.startswith("-")]
         if not targets or not all(safe_target(t, cwd) for t in targets):
             return "recursive delete outside a temp or build folder."
-    elif name == "find" and (
-        "-delete" in w
-        or any(
-            x == "-exec" and i + 1 < len(w) and os.path.basename(w[i + 1]) == "rm"
-            for i, x in enumerate(w)
-        )
+    elif name == "find":
+        if "-delete" in w:
+            return "find with delete removes files in bulk."
+        for i, x in enumerate(w):
+            if x in ("-exec", "-execdir", "-ok", "-okdir"):
+                run = w[i + 1 :]
+                run = run[: next((j for j, y in enumerate(run) if y in (";", "+")), len(run))]
+                if run and os.path.basename(run[0]) == "rm":
+                    return "find with delete removes files in bulk."
+                reason = check_line(run, cwd)
+                if reason:
+                    return reason
+    elif (
+        name == "dropdb"
+        or (name == "mysqladmin" and "drop" in w)
+        or (name == "supabase" and w[1:3] == ["db", "reset"] and any(opt(x, "--linked", "--db-url") for x in w))
+        or (name == "prisma" and w[1:3] == ["migrate", "reset"] and any(opt(x, "-f", "--force") for x in w))
+        or (name == "prisma" and w[1:3] == ["db", "push"] and any(opt(x, "--force-reset") for x in w))
+        or (name == "redis-cli" and any(x.upper() in ("FLUSHALL", "FLUSHDB") for x in w))
+        or (name in ("mongosh", "mongo") and re.search(r"dropDatabase|\.drop\(\)", " ".join(w)))
     ):
-        return "find with delete removes files in bulk."
+        return "dropping or resetting a database destroys data."
+    return None
+
+
+def check_line(w, cwd):
+    for i in starts(w, skip=leader):
+        reason = check_words(w[i:], cwd)
+        if reason:
+            return reason
     return None
 
 
 def check(cmd, cwd):
     for seg in segments(cmd):
-        w = words_of(seg)
-        for i in starts(w, skip=leader):
-            reason = check_words(w[i:], cwd)
-            if reason:
-                return reason
+        reason = check_line(words_of(seg), cwd)
+        if reason:
+            return reason
     if SQL_CLIENT.search(cmd):
         for rule, rx in SQL_RULES:
-            if rx.search(cmd):
+            if rx(cmd) if callable(rx) else rx.search(cmd):
                 return f"{rule} destroys data."
     return None
 
