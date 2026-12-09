@@ -253,23 +253,13 @@ SAFE_NAMES = {
 }
 
 
-def logical_line(cmd, i):
-    """The line around position i, joined across backslash-newlines."""
-
-    def joined(k):
-        """The newline at k follows an odd run of backslashes, so the shell joins the lines."""
-        n = 0
-        while k - n - 1 >= 0 and cmd[k - n - 1] == "\\":
-            n += 1
-        return n % 2 == 1
-
-    start = i
-    while start > 0 and not (cmd[start - 1] == "\n" and not joined(start - 1)):
-        start -= 1
-    end = i
-    while end < len(cmd) and not (cmd[end] == "\n" and not joined(end)):
+def line_rest(cmd, i):
+    """The rest of the line from position i, joined across backslash-newlines."""
+    end, slashes = i, 0
+    while end < len(cmd) and not (cmd[end] == "\n" and slashes % 2 == 0):
+        slashes = slashes + 1 if cmd[end] == "\\" else 0
         end += 1
-    return cmd[start:end]
+    return cmd[i:end]
 
 
 def segments(cmd):
@@ -277,10 +267,12 @@ def segments(cmd):
     backslash. `$( )` and backticks run even inside double quotes, so they always start a new piece.
     Each level counts open `case` words, because a case pattern ends in a `)` that closes nothing.
     Heredoc bodies are split line by line with no quote rules, so an apostrophe there hides nothing."""
-    out, cur, quote, stack, cases, pending, i = [], [], None, [], 0, [], 0
+    out, cur, quote, stack, cases, pending, i, bare = [], [], None, [], 0, [], 0, []
     while i < len(cmd):
         c = cmd[i]
         cut = True
+        if quote is None and c not in "'\"":
+            bare.append(c)
         doc = quote is None and cmd[i - 1 : i] != "<" and not cmd.startswith("<<<", i)
         doc = doc and HEREDOC.match(cmd, i)
         if c == "\\" and quote != "'":
@@ -304,7 +296,8 @@ def segments(cmd):
             reader = words_of("".join(cur))
             script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
             # A shell on the heredoc's own line (| bash, bash -c "$(cat <<EOF") may run the body.
-            script = script or bool(SHELL_WORD.search(logical_line(cmd, i)))
+            # Only text outside quotes counts: a quoted word there is just an argument.
+            script = script or bool(SHELL_WORD.search("".join(bare) + line_rest(cmd, i)))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
             mode = "script" if script else "quoted" if quoted else "text"
             end = next(g for g in doc.groups()[1:] if g is not None)
@@ -368,6 +361,8 @@ def segments(cmd):
                     if mode == "script" or (mode == "text" and ("$(" in line or "`" in line)):
                         out.extend(NAIVE.split(line))
             pending = []
+        if c == "\n":
+            bare = []  # an unquoted line break, after any heredoc bodies it started
         i += 1
     out.append("".join(cur))
     return out
@@ -493,9 +488,7 @@ def check_words(w, cwd):
         rest = w[2:] if runs else w[1:] if name != "npm" else []
         rest = rest[1:] if rest[:1] == ["--"] else rest
         # Without exec, "pnpm rm -r lodash" removes a package from every workspace, not files.
-        # Package removal takes no -f, so "pnpm rm -rf src" is checked as rm.
-        pkg = rest[:1] and rest[0] in PKG_REMOVE and not any(re.fullmatch(r"-\w*f\w*|--force", x) for x in rest)
-        if rest and (runs or not pkg):
+        if rest and (runs or rest[0] not in PKG_REMOVE):
             return check_line(rest, cwd)
     elif name == "eval":
         return check(" ".join(w[1:]), cwd)

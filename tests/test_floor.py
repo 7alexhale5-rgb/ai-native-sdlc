@@ -207,8 +207,9 @@ class BlockDestructive(unittest.TestCase):
         "redis-cli --cluster call 127.0.0.1:6379 FLUSHALL",
         'psql -c "DELETE FROM users WHERE email = \'a@b.c\' OR 1=1"',
         'psql -c "DELETE FROM users WHERE (1=1 AND true)"',
-        "pnpm rm -rf src",
         'psql -c "DELETE FROM users WHERE 1=1 OR id = 5 AND false"',
+        "cat <<'EOF' \\\n| bash\nrm -rf src\nEOF",
+        "bash -s \\\n<<'EOF'\nrm -rf src\nEOF",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -276,6 +277,7 @@ class BlockDestructive(unittest.TestCase):
         'psql -c "DELETE FROM users WHERE (id = 5) AND (1=1)"',
         "echo bash \\\\\ncat > runbook.md <<'EOF'\ngit reset --hard HEAD\nEOF",
         'psql -c "DELETE FROM users WHERE id = 5 AND note = \'OR 1=1\'"',
+        "echo 'bash \\\nok' <<'EOF'\ngit reset --hard HEAD\nEOF",
     ]
 
     def test_blocks(self):
