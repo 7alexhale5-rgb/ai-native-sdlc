@@ -146,11 +146,9 @@ SAFE_NAMES = {
 
 def segments(cmd):
     """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes or after a backslash.
-    `$( )` and backticks run even inside double quotes, so they always start a new piece. A `case`
-    pattern ends in an unmatched `)`, so a command with `case` in it is split everywhere instead."""
-    if re.search(r"\bcase\b", cmd):
-        return re.split(r"\n|;|&|\||\$\(|`|\(|\)|\{|\}", cmd)
-    out, cur, quote, stack, i = [], [], None, [], 0
+    `$( )` and backticks run even inside double quotes, so they always start a new piece. Each level
+    counts open `case` words, because a case pattern ends in a `)` that closes nothing."""
+    out, cur, quote, stack, cases, i = [], [], None, [], 0, 0
     while i < len(cmd):
         c = cmd[i]
         cut = True
@@ -162,17 +160,20 @@ def segments(cmd):
             quote = None if c == "'" else quote
             cut = False
         elif cmd.startswith("$(", i):
-            stack.append((quote, ")"))
-            quote, i = None, i + 1
+            stack.append((quote, ")", cases))
+            quote, cases, i = None, 0, i + 1
         elif c == "`" and stack and stack[-1][1] == "`" and quote is None:
-            quote = stack.pop()[0]
+            quote, _, cases = stack.pop()
         elif c == "`":
-            stack.append((quote, "`"))
-            quote = None
+            stack.append((quote, "`", cases))
+            quote, cases = None, 0
         elif c == "(" and quote is None:
-            stack.append((None, ")"))
+            stack.append((None, ")", cases))
+            cases = 0
+        elif c == ")" and quote is None and cases:
+            pass
         elif c == ")" and quote is None and stack and stack[-1][1] == ")":
-            quote = stack.pop()[0]
+            quote, _, cases = stack.pop()
         elif quote is None and c in "\n;&|(){}":
             pass
         else:
@@ -180,6 +181,10 @@ def segments(cmd):
                 quote = c
             elif quote == '"' and c == '"':
                 quote = None
+            elif quote is None and (i == 0 or cmd[i - 1] in " \t\n;&|(){}`"):
+                word = re.match(r"(case|esac)(?=[\s;&|()]|$)", cmd[i:])
+                if word:
+                    cases = max(0, cases + (1 if word.group(1) == "case" else -1))
             cut = False
         if cut:
             out.append("".join(cur))
@@ -192,19 +197,18 @@ def segments(cmd):
 
 
 def shell_strings(w):
-    """The command strings a shell runs: fish's --command=, or the first word after -c (or --command)
-    that cannot be the value of another option. Words after it are $0 and arguments, not commands."""
-    out, flag = [], None
+    """The command strings a shell runs: every --command= value and the word after each -c or
+    --command, past the values of other options. Later plain words are $0 and arguments, not commands."""
+    out, flag, pending = [], None, False
     for i, x in enumerate(w[1:], 1):
         if x.startswith("--command="):
             out.append(x.split("=", 1)[1])
-            return out
+            flag = i if flag is None else flag
         elif x == "--command" or (x.startswith("-") and not x.startswith("--") and "c" in x):
-            flag = i
-        elif not x.startswith("-"):
+            flag, pending = i, True
+        elif not x.startswith("-") and pending:
             out.append(x)
-            if flag is not None and not (w[i - 1].startswith("-") and i - 1 != flag):
-                break
+            pending = w[i - 1].startswith("-") and i - 1 != flag
     return out if flag is not None else []
 
 

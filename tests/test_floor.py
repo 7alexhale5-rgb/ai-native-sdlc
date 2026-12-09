@@ -115,6 +115,13 @@ class BlockDestructive(unittest.TestCase):
         "echo `rm -rf src`",
         'echo "$( ( true ); rm -rf src )"',
         'echo "$(case x in a) true;; esac; rm -rf src)"',
+        "bash -c 'git reset --hard; echo case'",
+        "eval 'rm -rf \"dir (case)\"'",
+        "sh -c 'rm -rf ./projects/case-study(old)'",
+        "fish --command='echo safe' -c 'rm -rf src'",
+        "fish --command='echo safe' --command='rm -rf src'",
+        "fish -c 'echo safe' --command='rm -rf src'",
+        "bash -c -o pipefail 'git push -f'",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -152,6 +159,8 @@ class BlockDestructive(unittest.TestCase):
         "echo status \\& rm -rf src",
         "git commit -m 'block push; rm -rf src cases'",
         "fish --command='echo safe' 'rm -rf src'",
+        "git commit -m 'block push; rm -rf src case'",
+        "echo status \\& rm -rf case",
     ]
 
     def test_blocks(self):
