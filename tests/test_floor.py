@@ -188,6 +188,15 @@ class BlockDestructive(unittest.TestCase):
         "mongosh --eval 'db.users.drop ()'",
         "npx prisma db push --accept-data-loss",
         "cat <<EOF\n$(rm -rf src)\nEOF",
+        "bash -c \"$(cat <<'EOF'\nrm -rf src\nEOF\n)\"",
+        "eval \"$(cat <<'EOF'\ngit reset --hard\nEOF\n)\"",
+        "cat <<'EOF' | bash\nrm -rf src\nEOF",
+        'psql -c "DELETE FROM users WHERE id=5 OR 1=1"',
+        "yarn run prisma migrate reset --force",
+        "npm x prisma migrate reset --force",
+        "flock /tmp/lock -c 'git reset --hard'",
+        "chroot --userspec root:root /newroot git reset --hard",
+        "redis-cli -h cache.local FLUSHALL",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -243,6 +252,11 @@ class BlockDestructive(unittest.TestCase):
         "cat <<EOF\ndon't\nrm -rf src\nEOF",
         "cat > notes.md <<'EOF'\ngit reset --hard is how you lose work\nEOF",
         "npm run build",
+        'psql -c "DELETE FROM users WHERE (1=1 OR legacy = 1) AND id = 5"',
+        'git commit -m "do not redis-cli FLUSHALL"',
+        'redis-cli SET note "FLUSHALL wipes this db"',
+        "echo 'mongosh dropDatabase is fatal' > notes.md",
+        "npm rm lodash",
     ]
 
     def test_blocks(self):

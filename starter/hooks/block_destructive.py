@@ -8,7 +8,7 @@ expiry and pruning, discarding uncommitted work (checkout --, checkout ., checko
 SQL that drops, empties or deletes every row, and database resets (dropdb, prisma migrate reset,
 prisma db push that drops data, supabase db reset of a linked or remote database, redis FLUSHALL,
 mongo drops). Every piece of the command is checked: lines, `;`, `&&`, `&`, `||`, pipes, subshells,
-`$( )`, backticks, heredoc lines, wrappers such as sudo, timeout and nice, and the command inside
+`$( )`, backticks, heredoc text a shell may run, wrappers such as sudo, timeout and nice, and the command inside
 `bash -c`, `sh -c` and `eval`. Git's shortened long options count (--har is --hard).
 
 It reads the command text only. It cannot see inside a script, an interpreter (python -c), text
@@ -29,6 +29,15 @@ DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
 GIT_EXITS = {"--version", "--help", "-v", "-h"}
 TAKES_ARG = {"flock", "chroot"}
 READS_SCRIPT = SHELLS | {"eval", "source", "."}
+DATA_CLIENTS = [
+    (("redis-cli",), re.compile(r"\bFLUSH(ALL|DB)\b", re.I), "flushing redis destroys data."),
+    (
+        ("mongosh", "mongo"),
+        re.compile(r"dropDatabase|\.drop\s*\("),
+        "dropping a mongo database or collection destroys data.",
+    ),
+]
+SHELL_WORD = re.compile(r"(^|[\s;&|(`\"'/])(sh|bash|zsh|dash|ksh|fish|eval|source)(?=[\s;&|)`\"']|$)")
 REDIRECT = re.compile(r"^\d*(&>>?|>>?|<<?|<>|>&|<&|>\|)")
 REDIR_OP = re.compile(r"^\d*(&>>?|>>?|<<?|<>|>&|<&|>\|)$")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([\w.-]+))")
@@ -64,11 +73,8 @@ LEADERS = {
     "npx",
     "bunx",
     "watch",
-    "npm",
-    "pnpm",
-    "yarn",
-    "dlx",
 }
+RUNNERS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx", "x"}, "yarn": {"run", "exec", "dlx"}}
 SQL_CLIENT = re.compile(
     r"\b(psql|pgcli|usql|sqlcmd|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql"
     r"|supabase\s+db|wrangler\s+d1|turso\s+db)\b"
@@ -91,9 +97,39 @@ def delete_all(sql):
     for m in re.finditer(r"\bDELETE\s+FROM\s+", sql, re.I):
         stmt = sql[m.end() :].split(";", 1)[0]
         where = re.search(r"\bWHERE\b(.*)", stmt, re.I | re.S)
-        if not where or re.match(r"\s*\(?\s*(1\s*=\s*1|true)\s*\)?\s*($|[\"']|--|/\*|OR\b)", where.group(1), re.I):
+        if not where or always_true(re.split(r"--|/\*|[\"']", where.group(1))[0]):
             return True
     return False
+
+
+def top_split(text, word):
+    """Split at AND or OR outside parentheses."""
+    parts, depth, last = [], 0, 0
+    for m in re.finditer(r"[()]|\b%s\b" % word, text, re.I):
+        if m.group() == "(":
+            depth += 1
+        elif m.group() == ")":
+            depth -= 1
+        elif depth == 0:
+            parts.append(text[last : m.start()])
+            last = m.end()
+    return parts + [text[last:]]
+
+
+def always_true(pred):
+    """1=1 or true, alone, inside parentheses, ORed with anything, or ANDed only with more of the same."""
+    pred = pred.strip()
+    while pred.startswith("(") and pred.endswith(")") and len(top_split(pred[1:-1], "AND")) == len(
+        top_split(pred, "AND")
+    ):
+        pred = pred[1:-1].strip()
+    if re.fullmatch(r"1\s*=\s*1|true", pred, re.I):
+        return True
+    ands = top_split(pred, "AND")
+    if len(ands) > 1:
+        return all(always_true(p) for p in ands)
+    ors = top_split(pred, "OR")
+    return len(ors) > 1 and any(always_true(p) for p in ors)
 
 
 GIT_RULES = [
@@ -236,6 +272,7 @@ def segments(cmd):
         elif doc:
             reader = words_of("".join(cur))
             script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
+            script = script or bool(SHELL_WORD.search(cmd))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
             mode = "script" if script else "quoted" if quoted else "text"
             end = next(g for g in doc.groups()[1:] if g is not None)
@@ -311,6 +348,17 @@ def opt(x, *names):
     return any(x == n or (n.startswith("--") and len(x) > 2 and n.startswith(x)) for n in names)
 
 
+def positional(args):
+    """Words that are not options or an option's value. None means the program reads stdin."""
+    return [
+        x
+        for i, x in enumerate(args)
+        if not x.startswith("-")
+        and not REDIRECT.match(x)
+        and not (i and (args[i - 1].startswith("-") or REDIR_OP.match(args[i - 1])))
+    ]
+
+
 def sub(words, name):
     """The first word is this subcommand, or a short form of it (git takes rem for remove)."""
     return bool(words) and len(words[0]) > 1 and name.startswith(words[0])
@@ -365,7 +413,7 @@ def starts(w, skip=lambda x: False, stop=()):
             continue
         out.append(i)
         if operand:
-            operand = False
+            operand = value
         elif not value:
             break
     return out
@@ -407,6 +455,12 @@ def check_words(w, cwd):
             reason = check(x, cwd)
             if reason:
                 return reason
+    elif name in RUNNERS:
+        # npm runs another program only through exec or x; pnpm and yarn also run a bin by name.
+        rest = w[2:] if w[1:2] and w[1] in RUNNERS[name] else w[1:] if name != "npm" else []
+        rest = rest[1:] if rest[:1] == ["--"] else rest
+        if rest and os.path.basename(rest[0]) != "rm":
+            return check_line(rest, cwd)
     elif name == "eval":
         return check(" ".join(w[1:]), cwd)
     elif name == "rm" and recursive(w[1:]):
@@ -437,6 +491,12 @@ def check_words(w, cwd):
 
 
 def check_line(w, cwd):
+    for k, x in enumerate(w):
+        if os.path.basename(x) == "flock":
+            for text in shell_strings(w[k:]):
+                reason = check(text, cwd)
+                if reason:
+                    return reason
     for i in starts(w, skip=leader):
         reason = check_words(w[i:], cwd)
         if reason:
@@ -449,10 +509,17 @@ def check(cmd, cwd):
         reason = check_line(words_of(seg), cwd)
         if reason:
             return reason
-    if re.search(r"\bredis-cli\b", cmd) and re.search(r"\bFLUSH(ALL|DB)\b", cmd, re.I):
-        return "flushing redis destroys data."
-    if re.search(r"\bmongo(sh)?\b", cmd) and re.search(r"dropDatabase|\.drop\s*\(", cmd):
-        return "dropping a mongo database or collection destroys data."
+    for name, rx, why in DATA_CLIENTS:
+        for seg in segments(cmd):
+            w = words_of(seg)
+            for i in starts(w, skip=leader):
+                if os.path.basename(w[i]) not in name:
+                    continue
+                args = positional(w[i + 1 :])
+                # redis runs its first word as the command; mongo runs its --eval text.
+                own = rx.fullmatch(args[0]) if name == ("redis-cli",) and args else rx.search(" ".join(w[i + 1 :]))
+                if own or (not args and rx.search(cmd)):
+                    return why
     if SQL_CLIENT.search(cmd):
         for rule, rx in SQL_RULES:
             if rx(cmd) if callable(rx) else rx.search(cmd):
