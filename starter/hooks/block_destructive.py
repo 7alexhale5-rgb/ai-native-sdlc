@@ -146,7 +146,10 @@ SAFE_NAMES = {
 
 def segments(cmd):
     """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes or after a backslash.
-    `$( )` and backticks run even inside double quotes, so they always start a new piece."""
+    `$( )` and backticks run even inside double quotes, so they always start a new piece. A `case`
+    pattern ends in an unmatched `)`, so a command with `case` in it is split everywhere instead."""
+    if re.search(r"\bcase\b", cmd):
+        return re.split(r"\n|;|&|\||\$\(|`|\(|\)|\{|\}", cmd)
     out, cur, quote, stack, i = [], [], None, [], 0
     while i < len(cmd):
         c = cmd[i]
@@ -166,6 +169,8 @@ def segments(cmd):
         elif c == "`":
             stack.append((quote, "`"))
             quote = None
+        elif c == "(" and quote is None:
+            stack.append((None, ")"))
         elif c == ")" and quote is None and stack and stack[-1][1] == ")":
             quote = stack.pop()[0]
         elif quote is None and c in "\n;&|(){}":
@@ -193,7 +198,7 @@ def shell_strings(w):
     for i, x in enumerate(w[1:], 1):
         if x.startswith("--command="):
             out.append(x.split("=", 1)[1])
-            flag = i if flag is None else flag
+            return out
         elif x == "--command" or (x.startswith("-") and not x.startswith("--") and "c" in x):
             flag = i
         elif not x.startswith("-"):
