@@ -215,6 +215,10 @@ class BlockDestructive(unittest.TestCase):
         "$(echo 'bash') <<'EOF'\nrm -rf src\nEOF",
         "bash<<'EOF'\nrm -rf src\nEOF",
         "sudo $'bash' <<'EOF'\nrm -rf src\nEOF",
+        "$'bas'h <<'EOF'\nrm -rf src\nEOF",
+        "cat <<'EOF' | $'bas'h\nrm -rf src\nEOF",
+        'cat <<\'EOF\' | "ba"sh\nrm -rf src\nEOF',
+        "cat <<'EOF' | sudo $'bas'h\nrm -rf src\nEOF",
         "bash -c '$(echo bash)' <<'EOF'\nrm -rf src\nEOF",
         "echo $'a\\'b'; rm -rf src",
     ]

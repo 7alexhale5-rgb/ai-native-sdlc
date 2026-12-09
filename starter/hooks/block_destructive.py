@@ -262,6 +262,13 @@ def line_rest(cmd, i):
     return cmd[i:end]
 
 
+def reads_script(text):
+    """A shell, eval or source is the command here. $'bash' and $"bash" are bash, and so is
+    $'bas'h; shlex alone would read them as $bash."""
+    w = words_of(re.sub(r"\$(?=['\"])", "", text))
+    return any(os.path.basename(w[k]) in READS_SCRIPT for k in starts(w, skip=leader))
+
+
 def segments(cmd):
     """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes, comments or after a
     backslash. `$( )` and backticks run even inside double quotes, so they always start a new piece.
@@ -293,9 +300,9 @@ def segments(cmd):
             i = len(cmd) if j < 0 else j
             continue
         elif doc:
-            # $'bash' and $"bash" are bash; shlex alone would read them as $bash.
-            reader = words_of(re.sub(r"\$(?=['\"])", "", "".join(cur)))
-            script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
+            rest = line_rest(cmd, i)
+            # The command before << reads the body, and so does any command piped to after it.
+            script = any(reads_script(x) for x in ["".join(cur)] + re.split(r"\|&?", rest)[1:])
             # A shell on the heredoc's own line (| bash, bash -c "$(cat <<EOF") may run the body.
             # Text outside quotes counts across joined lines. On the heredoc's own physical line a
             # quoted string is an argument, unless the line has $( ) or a backtick, since
@@ -303,7 +310,7 @@ def segments(cmd):
             here = cmd[cmd.rfind("\n", 0, i) + 1 : i]
             if "$(" not in here and "`" not in here:
                 here = re.sub(r"\$?('[^']*'|\"[^\"]*\")", "''", here)
-            near = "".join(bare) + " " + here + line_rest(cmd, i)
+            near = "".join(bare) + " " + here + rest
             script = script or bool(SHELL_WORD.search(near))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
             mode = "script" if script else "quoted" if quoted else "text"
