@@ -262,10 +262,20 @@ def line_rest(cmd, i):
     return cmd[i:end]
 
 
+def ansi_c(body):
+    r"""What bash makes of $'...': \x73, \163 and \u0073 are all s."""
+    try:
+        return body.encode("latin-1", "backslashreplace").decode("unicode_escape")
+    except UnicodeDecodeError:
+        return body
+
+
 def reads_script(text):
-    """A shell, eval or source is the command here. $'bash' and $"bash" are bash, and so is
-    $'bas'h; shlex alone would read them as $bash."""
-    w = words_of(re.sub(r"\$(?=['\"])", "", text))
+    r"""A shell, eval or source is the command here. $'bash', $"bash", $'bas'h and $'ba\x73h'
+    are all bash; shlex alone would read them as $bash. A ( or { group around it changes nothing."""
+    text = re.sub(r"\$'((?:[^'\\]|\\.)*)'", lambda m: "'" + ansi_c(m.group(1)).replace("'", "") + "'", text)
+    w = [x.strip("(){};&") for x in words_of(re.sub(r"\$(?=\")", "", text))]
+    w = [x for x in w if x]
     return any(os.path.basename(w[k]) in READS_SCRIPT for k in starts(w, skip=leader))
 
 
