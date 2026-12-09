@@ -293,15 +293,16 @@ def segments(cmd):
             i = len(cmd) if j < 0 else j
             continue
         elif doc:
-            reader = words_of("".join(cur))
+            # $'bash' and $"bash" are bash; shlex alone would read them as $bash.
+            reader = words_of(re.sub(r"\$(?=['\"])", "", "".join(cur)))
             script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
             # A shell on the heredoc's own line (| bash, bash -c "$(cat <<EOF") may run the body.
             # Text outside quotes counts across joined lines. On the heredoc's own physical line a
-            # $'bash' or $"bash" name counts too, and with $( ) or a backtick there any quoted
-            # name does, since $(echo 'bash') still runs bash; a plain 'string' is an argument.
+            # quoted string is an argument, unless the line has $( ) or a backtick, since
+            # $(echo 'bash') still runs bash. A quoted name as the reader is found just above.
             here = cmd[cmd.rfind("\n", 0, i) + 1 : i]
             if "$(" not in here and "`" not in here:
-                here = re.sub(r"(?<!\$)('[^']*'|\"[^\"]*\")", "''", here)
+                here = re.sub(r"\$?('[^']*'|\"[^\"]*\")", "''", here)
             near = "".join(bare) + " " + here + line_rest(cmd, i)
             script = script or bool(SHELL_WORD.search(near))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
