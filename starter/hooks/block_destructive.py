@@ -18,7 +18,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _lib import allow, block, read_input  # noqa: E402
 
-SPLIT = re.compile(r"\n|;|&&|\|\||\||&|\$\(|`|\(|\)|\{|\}")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
 GIT_EXITS = {"--version", "--help", "-v", "-h"}
@@ -145,6 +144,65 @@ SAFE_NAMES = {
 }
 
 
+def segments(cmd):
+    """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes or after a backslash.
+    `$( )` and backticks run even inside double quotes, so they always start a new piece."""
+    out, cur, quote, stack, i = [], [], None, [], 0
+    while i < len(cmd):
+        c = cmd[i]
+        cut = True
+        if c == "\\" and quote != "'":
+            cur.append(cmd[i : i + 2])
+            i += 2
+            continue
+        if quote == "'":
+            quote = None if c == "'" else quote
+            cut = False
+        elif cmd.startswith("$(", i):
+            stack.append((quote, ")"))
+            quote, i = None, i + 1
+        elif c == "`" and stack and stack[-1][1] == "`" and quote is None:
+            quote = stack.pop()[0]
+        elif c == "`":
+            stack.append((quote, "`"))
+            quote = None
+        elif c == ")" and quote is None and stack and stack[-1][1] == ")":
+            quote = stack.pop()[0]
+        elif quote is None and c in "\n;&|(){}":
+            pass
+        else:
+            if quote is None and c in "'\"":
+                quote = c
+            elif quote == '"' and c == '"':
+                quote = None
+            cut = False
+        if cut:
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    out.append("".join(cur))
+    return out
+
+
+def shell_strings(w):
+    """The command strings a shell runs: fish's --command=, or the first word after -c (or --command)
+    that cannot be the value of another option. Words after it are $0 and arguments, not commands."""
+    out, flag = [], None
+    for i, x in enumerate(w[1:], 1):
+        if x.startswith("--command="):
+            out.append(x.split("=", 1)[1])
+            flag = i if flag is None else flag
+        elif x == "--command" or (x.startswith("-") and not x.startswith("--") and "c" in x):
+            flag = i
+        elif not x.startswith("-"):
+            out.append(x)
+            if flag is not None and not (w[i - 1].startswith("-") and i - 1 != flag):
+                break
+    return out if flag is not None else []
+
+
 def words_of(segment):
     try:
         return shlex.split(segment, comments=True)
@@ -153,7 +211,7 @@ def words_of(segment):
 
 
 def leader(x):
-    return x in LEADERS or re.match(r"^\w+=", x) or DURATION.match(x)
+    return os.path.basename(x) in LEADERS or re.match(r"^\w+=", x) or DURATION.match(x)
 
 
 def starts(w, skip=lambda x: False, stop=()):
@@ -204,11 +262,9 @@ def check_words(w, cwd):
             for rule, test in GIT_RULES:
                 if test(args[i:]):
                     return f"{rule} destroys work or data."
-    elif name in SHELLS and any(
-        x.startswith("-") and not x.startswith("--") and "c" in x for x in w[1:]
-    ):
-        for x in w[1:]:
-            reason = not x.startswith("-") and check(x, cwd)
+    elif name in SHELLS:
+        for x in shell_strings(w):
+            reason = check(x, cwd)
             if reason:
                 return reason
     elif name == "eval":
@@ -229,7 +285,7 @@ def check_words(w, cwd):
 
 
 def check(cmd, cwd):
-    for seg in SPLIT.split(cmd):
+    for seg in segments(cmd):
         w = words_of(seg)
         for i in starts(w, skip=leader):
             reason = check_words(w[i:], cwd)

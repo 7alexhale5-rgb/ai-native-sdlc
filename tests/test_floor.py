@@ -106,6 +106,13 @@ class BlockDestructive(unittest.TestCase):
         "git checkout ./app.py",
         "git branch -M topic main",
         "git branch -f main HEAD~3",
+        "/usr/bin/env rm -rf src",
+        "/usr/bin/sudo git push -f",
+        "fish --command='rm -rf src'",
+        "fish --command 'git reset --hard'",
+        "bash -c 'cd app; git push -f'",
+        'echo "$(true & rm -rf src)"',
+        "echo `rm -rf src`",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -138,6 +145,10 @@ class BlockDestructive(unittest.TestCase):
         "sudo echo rm -rf src",
         "git checkout feature/login",
         "git branch -m old-name new-name",
+        "bash -c 'echo safe' 'rm -rf src'",
+        "echo 'status & rm -rf src'",
+        "echo status \\& rm -rf src",
+        "git commit -m 'block push; rm -rf src cases'",
     ]
 
     def test_blocks(self):
