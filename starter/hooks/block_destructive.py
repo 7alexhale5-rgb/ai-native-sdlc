@@ -136,11 +136,12 @@ def always_true(pred):
         pred = pred[1:-1].strip()
     if re.fullmatch(r"1\s*=\s*1|true", pred, re.I):
         return True
-    ands = top_split(pred, "AND")
-    if len(ands) > 1:
-        return all(always_true(p) for p in ands)
+    # SQL binds AND tighter than OR, so split at OR first: 1=1 OR a AND b is always true.
     ors = top_split(pred, "OR")
-    return len(ors) > 1 and any(always_true(p) for p in ors)
+    if len(ors) > 1:
+        return any(always_true(p) for p in ors)
+    ands = top_split(pred, "AND")
+    return len(ands) > 1 and all(always_true(p) for p in ands)
 
 
 GIT_RULES = [
@@ -254,11 +255,19 @@ SAFE_NAMES = {
 
 def logical_line(cmd, i):
     """The line around position i, joined across backslash-newlines."""
+
+    def joined(k):
+        """The newline at k follows an odd run of backslashes, so the shell joins the lines."""
+        n = 0
+        while k - n - 1 >= 0 and cmd[k - n - 1] == "\\":
+            n += 1
+        return n % 2 == 1
+
     start = i
-    while start > 0 and not (cmd[start - 1] == "\n" and cmd[start - 2 : start - 1] != "\\"):
+    while start > 0 and not (cmd[start - 1] == "\n" and not joined(start - 1)):
         start -= 1
     end = i
-    while end < len(cmd) and not (cmd[end] == "\n" and cmd[end - 1 : end] != "\\"):
+    while end < len(cmd) and not (cmd[end] == "\n" and not joined(end)):
         end += 1
     return cmd[start:end]
 
@@ -484,7 +493,9 @@ def check_words(w, cwd):
         rest = w[2:] if runs else w[1:] if name != "npm" else []
         rest = rest[1:] if rest[:1] == ["--"] else rest
         # Without exec, "pnpm rm -r lodash" removes a package from every workspace, not files.
-        if rest and (runs or rest[0] not in PKG_REMOVE):
+        # Package removal takes no -f, so "pnpm rm -rf src" is checked as rm.
+        pkg = rest[:1] and rest[0] in PKG_REMOVE and not any(re.fullmatch(r"-\w*f\w*|--force", x) for x in rest)
+        if rest and (runs or not pkg):
             return check_line(rest, cwd)
     elif name == "eval":
         return check(" ".join(w[1:]), cwd)
