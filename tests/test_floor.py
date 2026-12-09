@@ -210,6 +210,9 @@ class BlockDestructive(unittest.TestCase):
         'psql -c "DELETE FROM users WHERE 1=1 OR id = 5 AND false"',
         "cat <<'EOF' \\\n| bash\nrm -rf src\nEOF",
         "bash -s \\\n<<'EOF'\nrm -rf src\nEOF",
+        "$'bash' <<'EOF'\nrm -rf src\nEOF",
+        '$"bash" <<\'EOF\'\nrm -rf src\nEOF',
+        "$(echo 'bash') <<'EOF'\nrm -rf src\nEOF",
     ]
     MUST_ALLOW = [
         "git push origin feature",
