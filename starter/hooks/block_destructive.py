@@ -2,9 +2,12 @@
 """PreToolUse on Bash: commands that destroy work or data need a person.
 
 Blocks every forced push (including --force-with-lease) and remote branch deletes, hard reset, git
-clean, forced branch deletes, discarding uncommitted work (checkout --, checkout -f, switch -f, restore), recursive deletes outside temp or build folders, `find -delete`, and SQL that drops,
-empties or deletes every row. Every piece of the command is checked: lines, `;`, `&&`, `||`, pipes,
-subshells, `$( )` and backticks. Destroying data is one of the four stops: a person names it first.
+clean, forced branch deletes, renames, copies and resets, discarding uncommitted work (checkout --,
+checkout ., checkout -f, switch -f, restore), recursive deletes outside temp or build folders,
+`find -delete`, and SQL that drops, empties or deletes every row. Every piece of the command is
+checked: lines, `;`, `&&`, `&`, `||`, pipes, subshells, `$( )`, backticks, wrappers such as sudo,
+timeout and nice, and the command inside `bash -c`, `sh -c` and `eval`. Destroying data is one of
+the four stops: a person names it first.
 """
 
 import os
@@ -15,7 +18,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _lib import allow, block, read_input  # noqa: E402
 
-SPLIT = re.compile(r"\n|;|&&|\|\||\||\$\(|`|\(|\)|\{|\}")
+SPLIT = re.compile(r"\n|;|&&|\|\||\||&|\$\(|`|\(|\)|\{|\}")
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
+DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
+GIT_EXITS = {"--version", "--help", "-v", "-h"}
 LEADERS = {
     "if",
     "then",
@@ -34,6 +40,10 @@ LEADERS = {
     "xargs",
     "builtin",
     "nice",
+    "timeout",
+    "doas",
+    "ionice",
+    "stdbuf",
 }
 SQL_CLIENT = re.compile(
     r"\b(psql|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql|supabase\s+db)\b"
@@ -85,19 +95,13 @@ GIT_RULES = [
         ),
     ),
     (
-        "branch force delete",
+        "forced branch delete, rename, copy or reset",
         lambda a: (
             a[:1] == ["branch"]
-            and (
-                "-D" in a
-                or ("--delete" in a and "--force" in a)
-                or any(
-                    x.startswith("-")
-                    and not x.startswith("--")
-                    and "d" in x.lower()
-                    and "f" in x
-                    for x in a
-                )
+            and any(
+                x == "--force"
+                or (x.startswith("-") and not x.startswith("--") and any(c in x for c in "fDMC"))
+                for x in a[1:]
             )
         ),
     ),
@@ -105,6 +109,10 @@ GIT_RULES = [
         "discard uncommitted work",
         lambda a: (
             (a[:1] == ["checkout"] and "--" in a and len(a) > a.index("--") + 1)
+            or (
+                a[:1] == ["checkout"]
+                and any(x == "." or x.startswith(("./", ":/")) for x in a[1:])
+            )
             or (
                 a[:1] in (["checkout"], ["switch"])
                 and any(
@@ -139,12 +147,30 @@ SAFE_NAMES = {
 
 def words_of(segment):
     try:
-        w = shlex.split(segment, comments=True)
+        return shlex.split(segment, comments=True)
     except ValueError:
-        w = segment.split()
-    while w and (w[0] in LEADERS or re.match(r"^\w+=", w[0]) or w[0].startswith("-")):
-        w = w[1:]
-    return w
+        return segment.split()
+
+
+def leader(x):
+    return x in LEADERS or re.match(r"^\w+=", x) or DURATION.match(x)
+
+
+def starts(w, skip=lambda x: False, stop=()):
+    """Every place a command could start. Options can take a value, and a value can look like a
+    command (sudo -u rm rm -rf x, git --namespace reset branch -D x), so do not parse options: skip
+    them, and go past a word only while it could be the value of the option before it."""
+    out = []
+    for i, x in enumerate(w):
+        value = i > 0 and w[i - 1].startswith("-") and "=" not in w[i - 1]
+        if x in stop and not value:
+            break
+        if x.startswith("-") or skip(x):
+            continue
+        out.append(i)
+        if not value:
+            break
+    return out
 
 
 def safe_target(t, cwd):
@@ -169,40 +195,46 @@ def recursive(args):
     )
 
 
+def check_words(w, cwd):
+    name = os.path.basename(w[0])
+    if name == "git":
+        # Global options can also be abbreviated (git --git-di x push); --version and --help end git.
+        args = w[1:]
+        for i in starts(args, stop=GIT_EXITS):
+            for rule, test in GIT_RULES:
+                if test(args[i:]):
+                    return f"{rule} destroys work or data."
+    elif name in SHELLS and any(
+        x.startswith("-") and not x.startswith("--") and "c" in x for x in w[1:]
+    ):
+        for x in w[1:]:
+            reason = not x.startswith("-") and check(x, cwd)
+            if reason:
+                return reason
+    elif name == "eval":
+        return check(" ".join(w[1:]), cwd)
+    elif name == "rm" and recursive(w[1:]):
+        targets = [a for a in w[1:] if not a.startswith("-")]
+        if not targets or not all(safe_target(t, cwd) for t in targets):
+            return "recursive delete outside a temp or build folder."
+    elif name == "find" and (
+        "-delete" in w
+        or any(
+            x == "-exec" and i + 1 < len(w) and os.path.basename(w[i + 1]) == "rm"
+            for i, x in enumerate(w)
+        )
+    ):
+        return "find with delete removes files in bulk."
+    return None
+
+
 def check(cmd, cwd):
     for seg in SPLIT.split(cmd):
         w = words_of(seg)
-        if not w:
-            continue
-        name = os.path.basename(w[0])
-        if name == "git":
-            # Global options can take a value and can be abbreviated (git --git-di x push), and a value
-            # can look like a subcommand (git --namespace reset branch -D x). So do not parse them: test
-            # every place the subcommand could start, up to the first word that cannot be an option value.
-            args = w[1:]
-            starts = []
-            for i, x in enumerate(args):
-                if x.startswith("-"):
-                    continue
-                starts.append(i)
-                if not (i and args[i - 1].startswith("-") and "=" not in args[i - 1]):
-                    break
-            for i in starts:
-                for rule, test in GIT_RULES:
-                    if test(args[i:]):
-                        return f"{rule} destroys work or data."
-        elif name == "rm" and recursive(w[1:]):
-            targets = [a for a in w[1:] if not a.startswith("-")]
-            if not targets or not all(safe_target(t, cwd) for t in targets):
-                return "recursive delete outside a temp or build folder."
-        elif name == "find" and (
-            "-delete" in w
-            or any(
-                x == "-exec" and i + 1 < len(w) and os.path.basename(w[i + 1]) == "rm"
-                for i, x in enumerate(w)
-            )
-        ):
-            return "find with delete removes files in bulk."
+        for i in starts(w, skip=leader):
+            reason = check_words(w[i:], cwd)
+            if reason:
+                return reason
     if SQL_CLIENT.search(cmd):
         for rule, rx in SQL_RULES:
             if rx.search(cmd):

@@ -93,6 +93,19 @@ class BlockDestructive(unittest.TestCase):
         "git --exec-path /x --git-dir .git reset --hard",
         "git --namespace reset branch -D feature",
         "git --namespace push push --force",
+        "git --namespace --version push --force",
+        "bash -c 'git push -f'",
+        'sh -c "rm -rf src"',
+        "zsh -lc 'git reset --hard'",
+        "eval 'git reset --hard'",
+        "true & git push -f",
+        "timeout 60 git push -f",
+        "nice -n 5 git reset --hard",
+        "sudo -u bob rm -rf src",
+        "git checkout .",
+        "git checkout ./app.py",
+        "git branch -M topic main",
+        "git branch -f main HEAD~3",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -116,6 +129,15 @@ class BlockDestructive(unittest.TestCase):
         "echo 'truncate the log'",
         "find . -name '*.log'",
         "ls -la",
+        "git --version push --force",
+        "git -C repo --help push --force",
+        "bash -c 'git status'",
+        "sleep 1 & echo done",
+        "git push origin feature 2>&1",
+        "timeout 60 git push origin feature",
+        "sudo echo rm -rf src",
+        "git checkout feature/login",
+        "git branch -m old-name new-name",
     ]
 
     def test_blocks(self):

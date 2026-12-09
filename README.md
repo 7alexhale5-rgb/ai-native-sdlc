@@ -37,7 +37,7 @@ Add `--email` once for each address you commit as. Nothing leaves your machine.
    ([docs/02](docs/02-standing-approvals.md))
 
 <p align="center">
-  <img src="assets/loop.svg" width="100%" alt="The proof loop: Intake, Build, Verify, Ship, Close. Ship is only done when proof is read back: a commit sha, a run id or a test result. The four stops, the only things that wait for a person: a message to a person, destroying data, their decisions, their password.">
+  <img src="assets/loop.svg" width="100%" alt="The proof loop: Intake, Pre-build, Build, Verify, Ship, Close. Ship is only done when proof is read back: a commit sha, a run id or a test result. The four stops, the only things that wait for a person: a message to a person, destroying data, their decisions, their password.">
 </p>
 
 3. **Proof for every "done".** A sha, a link, a run id or a test result, read back.

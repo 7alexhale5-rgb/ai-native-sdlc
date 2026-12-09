@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="t d">
 <title id="t">The proof loop</title>
-<desc id="d">Five steps in a cycle: Intake, Build, Verify, Ship, Close. Ship is only done when proof is read back: sha d0ad3f4, run 20261204-0758, tests 26 passed. The four stops, the only things that wait for a person: a message to a person, destroying data, their decisions, their password.</desc>
+<desc id="d">Six steps in a cycle: Intake, Pre-build, Build, Verify, Ship, Close. Ship is only done when proof is read back: sha d0ad3f4, run 20261204-0758, tests 26 passed. The four stops, the only things that wait for a person: a message to a person, destroying data, their decisions, their password.</desc>
 <style>
 .serif{font-family:Georgia,"Times New Roman",Times,serif}
 .sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -11,7 +11,7 @@
 .nd{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
 .tk{animation:land .55s cubic-bezier(.2,1.2,.4,1) both}
 .h{animation:fade .6s ease-out both}
-@keyframes arc{0%{stroke-dashoffset:100}55%{stroke-dashoffset:40}78%{stroke-dashoffset:40}100%{stroke-dashoffset:0}}
+@keyframes arc{0%{stroke-dashoffset:100}55%{stroke-dashoffset:33.3}78%{stroke-dashoffset:33.3}100%{stroke-dashoffset:0}}
 @keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
 @keyframes land{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:translateY(0)}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -25,21 +25,23 @@
 
 <circle cx="360" cy="310" r="170" fill="none" stroke="#1A1714" stroke-opacity=".22" stroke-width="2"/>
 <circle cx="360" cy="310" r="186" fill="none" stroke="#1A1714" stroke-opacity=".12" stroke-width="1" stroke-dasharray="2 6"/>
-<circle class="arc" cx="360" cy="310" r="170" pathLength="100" fill="none" stroke="#C8341A" stroke-width="4" transform="rotate(-90 360 310)"/>
+<circle class="arc" cx="360" cy="310" r="170" pathLength="100" fill="none" stroke="#C8341A" stroke-width="4" transform="rotate(-120 360 310)"/>
 
 <g class="mono" font-size="13" font-weight="700" text-anchor="middle">
-<g class="nd" style="animation-delay:.3s;transform-origin:360px 140px"><circle cx="360" cy="140" r="19" fill="#1A1714"/><text x="360" y="145" fill="#F4EFE6">01</text></g>
-<g class="nd" style="animation-delay:1.15s;transform-origin:521.7px 257.5px"><circle cx="521.7" cy="257.5" r="19" fill="#1A1714"/><text x="521.7" y="262.5" fill="#F4EFE6">02</text></g>
-<g class="nd" style="animation-delay:2s;transform-origin:460px 447.5px"><circle cx="460" cy="447.5" r="19" fill="#1A1714"/><text x="460" y="452.5" fill="#F4EFE6">03</text></g>
-<g class="nd" style="animation-delay:2.85s;transform-origin:260px 447.5px"><circle cx="260" cy="447.5" r="19" fill="#1A1714"/><text x="260" y="452.5" fill="#F4EFE6">04</text></g>
-<g class="nd" style="animation-delay:4.75s;transform-origin:198.3px 257.5px"><circle cx="198.3" cy="257.5" r="19" fill="#C8341A"/><text x="198.3" y="262.5" fill="#F4EFE6">05</text></g>
+<g class="nd" style="animation-delay:.3s;transform-origin:275px 162.8px"><circle cx="275" cy="162.8" r="19" fill="#1A1714"/><text x="275" y="167.8" fill="#F4EFE6">01</text></g>
+<g class="nd" style="animation-delay:.93s;transform-origin:445px 162.8px"><circle cx="445" cy="162.8" r="19" fill="#1A1714"/><text x="445" y="167.8" fill="#F4EFE6">02</text></g>
+<g class="nd" style="animation-delay:1.56s;transform-origin:530px 310px"><circle cx="530" cy="310" r="19" fill="#1A1714"/><text x="530" y="315" fill="#F4EFE6">03</text></g>
+<g class="nd" style="animation-delay:2.2s;transform-origin:445px 457.2px"><circle cx="445" cy="457.2" r="19" fill="#1A1714"/><text x="445" y="462.2" fill="#F4EFE6">04</text></g>
+<g class="nd" style="animation-delay:2.83s;transform-origin:275px 457.2px"><circle cx="275" cy="457.2" r="19" fill="#1A1714"/><text x="275" y="462.2" fill="#F4EFE6">05</text></g>
+<g class="nd" style="animation-delay:4.75s;transform-origin:190px 310px"><circle cx="190" cy="310" r="19" fill="#C8341A"/><text x="190" y="315" fill="#F4EFE6">06</text></g>
 </g>
 <g class="serif ink" font-size="26" font-weight="700">
-<text x="360" y="110" text-anchor="middle">Intake</text>
-<text x="550" y="266">Build</text>
-<text x="488" y="488">Verify</text>
-<text x="232" y="488" text-anchor="end">Ship</text>
-<text x="170" y="266" text-anchor="end" class="spot">Close</text>
+<text x="275" y="130" text-anchor="middle">Intake</text>
+<text x="445" y="130" text-anchor="middle">Pre-build</text>
+<text x="558" y="319">Build</text>
+<text x="473" y="498">Verify</text>
+<text x="247" y="498" text-anchor="end">Ship</text>
+<text x="162" y="319" text-anchor="end" class="spot">Close</text>
 </g>
 
 <text x="360" y="246" text-anchor="middle" class="sans grey" font-size="12" font-weight="700" letter-spacing="2.4">SHIP IS DONE ONLY WHEN</text>
