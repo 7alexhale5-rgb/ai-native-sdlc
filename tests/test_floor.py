@@ -223,6 +223,8 @@ class BlockDestructive(unittest.TestCase):
         "cat <<'EOF' | { $'bas'h; }\nrm -rf src\nEOF",
         "cat <<'EOF' | $'ba\\x73h'\nrm -rf src\nEOF",
         "$'ba\\163h' <<'EOF'\nrm -rf src\nEOF",
+        "cat <<'EOF' | $'ba\\u73h'\nrm -rf src\nEOF",
+        "$'ba\\U73h' <<'EOF'\nrm -rf src\nEOF",
         "bash -c '$(echo bash)' <<'EOF'\nrm -rf src\nEOF",
         "echo $'a\\'b'; rm -rf src",
     ]
@@ -295,6 +297,7 @@ class BlockDestructive(unittest.TestCase):
         "echo 'bash \\\nok' <<'EOF'\ngit reset --hard HEAD\nEOF",
         "echo 'prefer bash' <<'EOF'\ngit reset --hard HEAD\nEOF",
         "echo $'prefer bash' <<'EOF'\ngit reset --hard HEAD\nEOF",
+        "echo $'ba\\'sh' <<'EOF'\ngit reset --hard HEAD\nEOF",
         'echo "$HOME/bash" <<\'EOF\'\nrm -rf src\nEOF',
     ]
 

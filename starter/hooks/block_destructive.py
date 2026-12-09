@@ -262,18 +262,34 @@ def line_rest(cmd, i):
     return cmd[i:end]
 
 
+ANSI_C = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3}|.)", re.S)
+ANSI_C_CHARS = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v", "e": "\x1b", "E": "\x1b"}
+
+
 def ansi_c(body):
-    r"""What bash makes of $'...': \x73, \163 and \u0073 are all s."""
-    try:
-        return body.encode("latin-1", "backslashreplace").decode("unicode_escape")
-    except UnicodeDecodeError:
-        return body
+    r"""What bash makes of $'...': \x73, \163, \u73 and \U73 are all s, \' is '."""
+
+    def one(m):
+        e = m.group(1)
+        if e[0] in "xuU" and len(e) > 1:
+            return chr(min(int(e[1:], 16), 0x10FFFF))
+        if e[0] in "01234567":
+            return chr(int(e, 8) & 0xFF)
+        return ANSI_C_CHARS.get(e, e if e in "\\'\"?" else "\\" + e)
+
+    return ANSI_C.sub(one, body)
+
+
+def dquote(text):
+    """text as one double-quoted shell word."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def reads_script(text):
     r"""A shell, eval or source is the command here. $'bash', $"bash", $'bas'h and $'ba\x73h'
     are all bash; shlex alone would read them as $bash. A ( or { group around it changes nothing."""
-    text = re.sub(r"\$'((?:[^'\\]|\\.)*)'", lambda m: "'" + ansi_c(m.group(1)).replace("'", "") + "'", text)
+    # Keep a decoded ' or " inside the word: $'ba\'sh' is the command ba'sh, not bash.
+    text = re.sub(r"\$'((?:[^'\\]|\\.)*)'", lambda m: dquote(ansi_c(m.group(1))), text)
     w = [x.strip("(){};&") for x in words_of(re.sub(r"\$(?=\")", "", text))]
     w = [x for x in w if x]
     return any(os.path.basename(w[k]) in READS_SCRIPT for k in starts(w, skip=leader))
@@ -319,7 +335,7 @@ def segments(cmd):
             # $(echo 'bash') still runs bash. A quoted name as the reader is found just above.
             here = cmd[cmd.rfind("\n", 0, i) + 1 : i]
             if "$(" not in here and "`" not in here:
-                here = re.sub(r"\$?('[^']*'|\"[^\"]*\")", "''", here)
+                here = re.sub(r"\$'(?:[^'\\]|\\.)*'|'[^']*'|\$?\"(?:[^\"\\]|\\.)*\"", "''", here)
             near = "".join(bare) + " " + here + rest
             script = script or bool(SHELL_WORD.search(near))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
