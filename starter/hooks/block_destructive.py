@@ -5,8 +5,9 @@ Blocks every forced push (including --force-with-lease) and remote branch delete
 clean, forced branch deletes, renames, copies and resets, forced git rm and worktree remove, reflog
 expiry and pruning, discarding uncommitted work (checkout --, checkout ., checkout -f or -B, switch
 -f or -C, restore), recursive deletes outside temp or build folders, `find -delete` and `-exec rm`,
-SQL that drops, empties or deletes every row, and database resets (dropdb, prisma, supabase, redis,
-mongo). Every piece of the command is checked: lines, `;`, `&&`, `&`, `||`, pipes, subshells,
+SQL that drops, empties or deletes every row, and database resets (dropdb, prisma migrate reset,
+prisma db push that drops data, supabase db reset of a linked or remote database, redis FLUSHALL,
+mongo drops). Every piece of the command is checked: lines, `;`, `&&`, `&`, `||`, pipes, subshells,
 `$( )`, backticks, heredoc lines, wrappers such as sudo, timeout and nice, and the command inside
 `bash -c`, `sh -c` and `eval`. Git's shortened long options count (--har is --hard).
 
@@ -27,6 +28,7 @@ SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "su"}
 DURATION = re.compile(r"^\d+(\.\d+)?[smhd]?$")
 GIT_EXITS = {"--version", "--help", "-v", "-h"}
 TAKES_ARG = {"flock", "chroot"}
+READS_SCRIPT = SHELLS | {"eval", "source", "."}
 REDIRECT = re.compile(r"^\d*(&>>?|>>?|<<?|<>|>&|<&|>\|)")
 REDIR_OP = re.compile(r"^\d*(&>>?|>>?|<<?|<>|>&|<&|>\|)$")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|\\?([\w.-]+))")
@@ -62,6 +64,10 @@ LEADERS = {
     "npx",
     "bunx",
     "watch",
+    "npm",
+    "pnpm",
+    "yarn",
+    "dlx",
 }
 SQL_CLIENT = re.compile(
     r"\b(psql|pgcli|usql|sqlcmd|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql"
@@ -72,7 +78,7 @@ SQL_RULES = [
         "drop or truncate",
         re.compile(
             r"\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+(TABLE\s+)?[\w\"`\\]"
-            r"|ALTER\s+TABLE\s+\S+\s+DROP\b)",
+            r"|ALTER\s+TABLE\s+(IF\s+EXISTS\s+)?(ONLY\s+)?\S+\s+DROP\b)",
             re.I,
         ),
     ),
@@ -85,7 +91,7 @@ def delete_all(sql):
     for m in re.finditer(r"\bDELETE\s+FROM\s+", sql, re.I):
         stmt = sql[m.end() :].split(";", 1)[0]
         where = re.search(r"\bWHERE\b(.*)", stmt, re.I | re.S)
-        if not where or re.match(r"\s*(1\s*=\s*1|true)\s*($|[\"'])", where.group(1), re.I):
+        if not where or re.match(r"\s*\(?\s*(1\s*=\s*1|true)\s*\)?\s*($|[\"']|--|/\*|OR\b)", where.group(1), re.I):
             return True
     return False
 
@@ -146,12 +152,18 @@ GIT_RULES = [
     ),
     (
         "forced worktree remove",
-        lambda a: a[:2] == ["worktree", "remove"] and any(opt(x, "-f", "--force") for x in a[2:]),
+        lambda a: a[:1] == ["worktree"]
+        and sub(a[1:2], "remove")
+        and any(opt(x, "-f", "--force") for x in a[2:]),
     ),
     (
         "reflog expiry or prune",
-        lambda a: (a[:1] == ["reflog"] and a[1:2] in (["expire"], ["delete"]))
-        or (a[:1] == ["gc"] and any(opt(x, "--prune") for x in a[1:])),
+        lambda a: (
+            a[:1] == ["reflog"]
+            and (sub(a[1:2], "expire") or sub(a[1:2], "delete"))
+            and not any(opt(x, "-n", "--dry-run") for x in a[2:])
+        )
+        or (a[:1] == ["gc"] and any(opt(x, "--prune") and not x.endswith("=never") for x in a[1:])),
     ),
     (
         "discard uncommitted work",
@@ -222,7 +234,12 @@ def segments(cmd):
             i = len(cmd) if j < 0 else j
             continue
         elif doc:
-            pending.append((doc.group(1) == "-", next(g for g in doc.groups()[1:] if g is not None)))
+            reader = words_of("".join(cur))
+            script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
+            quoted = doc.group(4) is None or "\\" in doc.group(0)
+            mode = "script" if script else "quoted" if quoted else "text"
+            end = next(g for g in doc.groups()[1:] if g is not None)
+            pending.append((doc.group(1) == "-", end, mode))
             cur.append(doc.group(0))
             i = doc.end()
             continue
@@ -267,14 +284,20 @@ def segments(cmd):
         out.append("".join(cur))
         cur = []
         if c == "\n" and pending:
-            for dash, end in pending:
+            for dash, end, mode in pending:
+                body = []
                 while i < len(cmd):
                     j = cmd.find("\n", i + 1)
                     j = len(cmd) if j < 0 else j
                     line, i = cmd[i + 1 : j], j
                     if (line.lstrip("\t") if dash else line) == end:
                         break
-                    out.extend(NAIVE.split(line))
+                    body.append(line)
+                # A shell runs the body as a script. Any other reader gets text: a quoted body is
+                # only data, an unquoted one still runs its $( ) and backticks.
+                for line in "\n".join(body).replace("\\\n", "").split("\n"):
+                    if mode == "script" or (mode == "text" and ("$(" in line or "`" in line)):
+                        out.extend(NAIVE.split(line))
             pending = []
         i += 1
     out.append("".join(cur))
@@ -282,9 +305,21 @@ def segments(cmd):
 
 
 def opt(x, *names):
-    """x is one of these options, or a long one cut short: git takes --har for --hard."""
+    """x is one of these options, or a long one cut short: git takes --har for --hard and --f for
+    --force when that is the only match."""
     x = x.split("=", 1)[0]
-    return any(x == n or (n.startswith("--") and len(x) > 3 and n.startswith(x)) for n in names)
+    return any(x == n or (n.startswith("--") and len(x) > 2 and n.startswith(x)) for n in names)
+
+
+def sub(words, name):
+    """The first word is this subcommand, or a short form of it (git takes rem for remove)."""
+    return bool(words) and len(words[0]) > 1 and name.startswith(words[0])
+
+
+def has(w, *seq):
+    """The words hold this run of words in order, past any global options before it."""
+    n = len(seq)
+    return any(tuple(w[i : i + n]) == seq for i in range(len(w)))
 
 
 def shell_strings(w):
@@ -318,20 +353,20 @@ def starts(w, skip=lambda x: False, stop=()):
     """Every place a command could start. Options can take a value, and a value can look like a
     command (sudo -u rm rm -rf x, git --namespace reset branch -D x), so do not parse options: skip
     them, and go past a word only while it could be the value of the option before it."""
-    out = []
+    out, operand = [], False
     for i, x in enumerate(w):
         prev = w[i - 1] if i else ""
-        value = bool(
-            prev.startswith("-") and "=" not in prev
-            or REDIR_OP.match(prev)
-            or os.path.basename(prev) in TAKES_ARG
-        )
+        value = bool(prev.startswith("-") and "=" not in prev or REDIR_OP.match(prev))
         if x in stop and not value:
             break
+        if os.path.basename(x) in TAKES_ARG:
+            operand = True
         if x.startswith("-") or REDIRECT.match(x) or skip(x):
             continue
         out.append(i)
-        if not value:
+        if operand:
+            operand = False
+        elif not value:
             break
     return out
 
@@ -393,11 +428,9 @@ def check_words(w, cwd):
     elif (
         name == "dropdb"
         or (name == "mysqladmin" and "drop" in w)
-        or (name == "supabase" and w[1:3] == ["db", "reset"] and any(opt(x, "--linked", "--db-url") for x in w))
-        or (name == "prisma" and w[1:3] == ["migrate", "reset"] and any(opt(x, "-f", "--force") for x in w))
-        or (name == "prisma" and w[1:3] == ["db", "push"] and any(opt(x, "--force-reset") for x in w))
-        or (name == "redis-cli" and any(x.upper() in ("FLUSHALL", "FLUSHDB") for x in w))
-        or (name in ("mongosh", "mongo") and re.search(r"dropDatabase|\.drop\(\)", " ".join(w)))
+        or (name == "supabase" and has(w, "db", "reset") and any(opt(x, "--linked", "--db-url") for x in w))
+        or (name == "prisma" and has(w, "migrate", "reset") and any(opt(x, "-f", "--force") for x in w))
+        or (name == "prisma" and has(w, "db", "push") and any(opt(x, "--force-reset", "--accept-data-loss") for x in w))
     ):
         return "dropping or resetting a database destroys data."
     return None
@@ -416,6 +449,10 @@ def check(cmd, cwd):
         reason = check_line(words_of(seg), cwd)
         if reason:
             return reason
+    if re.search(r"\bredis-cli\b", cmd) and re.search(r"\bFLUSH(ALL|DB)\b", cmd, re.I):
+        return "flushing redis destroys data."
+    if re.search(r"\bmongo(sh)?\b", cmd) and re.search(r"dropDatabase|\.drop\s*\(", cmd):
+        return "dropping a mongo database or collection destroys data."
     if SQL_CLIENT.search(cmd):
         for rule, rx in SQL_RULES:
             if rx(cmd) if callable(rx) else rx.search(cmd):
