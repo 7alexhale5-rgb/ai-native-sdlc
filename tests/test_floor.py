@@ -197,6 +197,16 @@ class BlockDestructive(unittest.TestCase):
         "flock /tmp/lock -c 'git reset --hard'",
         "chroot --userspec root:root /newroot git reset --hard",
         "redis-cli -h cache.local FLUSHALL",
+        "npm exec rm -rf src",
+        "npm x rm -rf src",
+        "pnpm exec rm -rf src",
+        "yarn exec rm -rf src",
+        "yarn run rm -rf src",
+        "redis-cli --csv FLUSHALL ASYNC",
+        "redis-cli --raw FLUSHALL SYNC",
+        "redis-cli --cluster call 127.0.0.1:6379 FLUSHALL",
+        'psql -c "DELETE FROM users WHERE email = \'a@b.c\' OR 1=1"',
+        'psql -c "DELETE FROM users WHERE (1=1 AND true)"',
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -257,6 +267,11 @@ class BlockDestructive(unittest.TestCase):
         'redis-cli SET note "FLUSHALL wipes this db"',
         "echo 'mongosh dropDatabase is fatal' > notes.md",
         "npm rm lodash",
+        "pnpm rm -r lodash",
+        "yarn remove lodash",
+        "cat > runbook.md <<'EOF'\nUse bash for the server.\ngit reset --hard HEAD\nEOF",
+        'psql -c "DELETE FROM users WHERE email = \'x OR 1=1\'"',
+        'psql -c "DELETE FROM users WHERE (id = 5) AND (1=1)"',
     ]
 
     def test_blocks(self):

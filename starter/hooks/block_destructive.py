@@ -75,6 +75,7 @@ LEADERS = {
     "watch",
 }
 RUNNERS = {"npm": {"exec", "x"}, "pnpm": {"exec", "dlx", "x"}, "yarn": {"run", "exec", "dlx"}}
+PKG_REMOVE = {"rm", "remove", "uninstall", "un"}
 SQL_CLIENT = re.compile(
     r"\b(psql|pgcli|usql|sqlcmd|mysql|mariadb|sqlite3|duckdb|clickhouse-client|cockroach\s+sql"
     r"|supabase\s+db|wrangler\s+d1|turso\s+db)\b"
@@ -97,7 +98,9 @@ def delete_all(sql):
     for m in re.finditer(r"\bDELETE\s+FROM\s+", sql, re.I):
         stmt = sql[m.end() :].split(";", 1)[0]
         where = re.search(r"\bWHERE\b(.*)", stmt, re.I | re.S)
-        if not where or always_true(re.split(r"--|/\*|[\"']", where.group(1))[0]):
+        # Empty each 'string' so an OR after it still counts, then stop at the shell's closing quote.
+        pred = re.sub(r"'(?:[^']|'')*'", " str ", where.group(1)) if where else ""
+        if not where or always_true(re.split(r"--|/\*|[\"']", pred)[0]):
             return True
     return False
 
@@ -116,12 +119,20 @@ def top_split(text, word):
     return parts + [text[last:]]
 
 
+def wrapped(pred):
+    """The first ( closes at the very end, so (a) AND (b) is not one group."""
+    depth = 0
+    for k, c in enumerate(pred):
+        depth += (c == "(") - (c == ")")
+        if depth == 0:
+            return k == len(pred) - 1 and k > 0
+    return False
+
+
 def always_true(pred):
     """1=1 or true, alone, inside parentheses, ORed with anything, or ANDed only with more of the same."""
     pred = pred.strip()
-    while pred.startswith("(") and pred.endswith(")") and len(top_split(pred[1:-1], "AND")) == len(
-        top_split(pred, "AND")
-    ):
+    while wrapped(pred):
         pred = pred[1:-1].strip()
     if re.fullmatch(r"1\s*=\s*1|true", pred, re.I):
         return True
@@ -241,6 +252,17 @@ SAFE_NAMES = {
 }
 
 
+def logical_line(cmd, i):
+    """The line around position i, joined across backslash-newlines."""
+    start = i
+    while start > 0 and not (cmd[start - 1] == "\n" and cmd[start - 2 : start - 1] != "\\"):
+        start -= 1
+    end = i
+    while end < len(cmd) and not (cmd[end] == "\n" and cmd[end - 1 : end] != "\\"):
+        end += 1
+    return cmd[start:end]
+
+
 def segments(cmd):
     """Split at lines, `;`, `&`, `|`, `( )` and `{ }`, but not inside quotes, comments or after a
     backslash. `$( )` and backticks run even inside double quotes, so they always start a new piece.
@@ -272,7 +294,8 @@ def segments(cmd):
         elif doc:
             reader = words_of("".join(cur))
             script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
-            script = script or bool(SHELL_WORD.search(cmd))
+            # A shell on the heredoc's own line (| bash, bash -c "$(cat <<EOF") may run the body.
+            script = script or bool(SHELL_WORD.search(logical_line(cmd, i)))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
             mode = "script" if script else "quoted" if quoted else "text"
             end = next(g for g in doc.groups()[1:] if g is not None)
@@ -457,9 +480,11 @@ def check_words(w, cwd):
                 return reason
     elif name in RUNNERS:
         # npm runs another program only through exec or x; pnpm and yarn also run a bin by name.
-        rest = w[2:] if w[1:2] and w[1] in RUNNERS[name] else w[1:] if name != "npm" else []
+        runs = w[1:2] and w[1] in RUNNERS[name]
+        rest = w[2:] if runs else w[1:] if name != "npm" else []
         rest = rest[1:] if rest[:1] == ["--"] else rest
-        if rest and os.path.basename(rest[0]) != "rm":
+        # Without exec, "pnpm rm -r lodash" removes a package from every workspace, not files.
+        if rest and (runs or rest[0] not in PKG_REMOVE):
             return check_line(rest, cwd)
     elif name == "eval":
         return check(" ".join(w[1:]), cwd)
@@ -516,8 +541,12 @@ def check(cmd, cwd):
                 if os.path.basename(w[i]) not in name:
                     continue
                 args = positional(w[i + 1 :])
-                # redis runs its first word as the command; mongo runs its --eval text.
-                own = rx.fullmatch(args[0]) if name == ("redis-cli",) and args else rx.search(" ".join(w[i + 1 :]))
+                # redis takes the command as a whole word after options of its own (--csv, --cluster
+                # call HOST), so any whole FLUSHALL word counts; mongo runs its --eval text.
+                if name == ("redis-cli",):
+                    own = any(rx.fullmatch(x) for x in w[i + 1 :])
+                else:
+                    own = rx.search(" ".join(w[i + 1 :]))
                 if own or (not args and rx.search(cmd)):
                     return why
     if SQL_CLIENT.search(cmd):
