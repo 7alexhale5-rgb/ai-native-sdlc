@@ -213,6 +213,8 @@ class BlockDestructive(unittest.TestCase):
         "$'bash' <<'EOF'\nrm -rf src\nEOF",
         '$"bash" <<\'EOF\'\nrm -rf src\nEOF',
         "$(echo 'bash') <<'EOF'\nrm -rf src\nEOF",
+        "bash<<'EOF'\nrm -rf src\nEOF",
+        "echo $'a\\'b'; rm -rf src",
     ]
     MUST_ALLOW = [
         "git push origin feature",
@@ -281,6 +283,8 @@ class BlockDestructive(unittest.TestCase):
         "echo bash \\\\\ncat > runbook.md <<'EOF'\ngit reset --hard HEAD\nEOF",
         'psql -c "DELETE FROM users WHERE id = 5 AND note = \'OR 1=1\'"',
         "echo 'bash \\\nok' <<'EOF'\ngit reset --hard HEAD\nEOF",
+        "echo 'prefer bash' <<'EOF'\ngit reset --hard HEAD\nEOF",
+        'echo "$HOME/bash" <<\'EOF\'\nrm -rf src\nEOF',
     ]
 
     def test_blocks(self):

@@ -296,9 +296,12 @@ def segments(cmd):
             reader = words_of("".join(cur))
             script = any(os.path.basename(reader[k]) in READS_SCRIPT for k in starts(reader, skip=leader))
             # A shell on the heredoc's own line (| bash, bash -c "$(cat <<EOF") may run the body.
-            # Text outside quotes counts across joined lines; on the heredoc's own physical line a
-            # quoted name counts too, because $'bash' and $(echo 'bash') still run bash.
+            # Text outside quotes counts across joined lines. On the heredoc's own physical line a
+            # $'bash' or $"bash" name counts too, and with $( ) or a backtick there any quoted
+            # name does, since $(echo 'bash') still runs bash; a plain 'string' is an argument.
             here = cmd[cmd.rfind("\n", 0, i) + 1 : i]
+            if "$(" not in here and "`" not in here:
+                here = re.sub(r"(?<!\$)('[^']*'|\"[^\"]*\")", "''", here)
             near = "".join(bare) + " " + here + line_rest(cmd, i)
             script = script or bool(SHELL_WORD.search(near))
             quoted = doc.group(4) is None or "\\" in doc.group(0)
